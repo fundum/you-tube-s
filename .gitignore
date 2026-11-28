@@ -1,0 +1,10 @@
+.env
+client_secret.json
+token.json
+token.json.bak
+venv/
+daily_output/
+run.log
+__pycache__/
+*.tmp
+.vscode/
