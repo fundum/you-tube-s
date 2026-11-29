@@ -2,10 +2,11 @@ name: YouTube Shorts (3x daily)
 
 on:
   schedule:
-    # GitHub cron is UTC. IST = UTC+5:30. Scheduled runs can start a few minutes late.
-    - cron: "30 4 * * *"   # 10:00 AM IST
-    - cron: "30 8 * * *"   # 2:00 PM IST
-    - cron: "30 12 * * *"  # 6:00 PM IST
+    # GitHub cron is UTC. IST = UTC+5:30. GitHub delays or drops scheduled runs at busy
+    # minutes (:00, :30), so these use an off-peak minute and start ~13 min before the target.
+    - cron: "17 4 * * *"   # ~10:00 AM IST
+    - cron: "17 8 * * *"   # ~2:00 PM IST
+    - cron: "17 12 * * *"  # ~6:00 PM IST
   workflow_dispatch:
     inputs:
       force:
