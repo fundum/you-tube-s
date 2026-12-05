@@ -13,7 +13,7 @@ Usage:
   python auto_youtube.py              # full run (first run opens browser for OAuth)
   python auto_youtube.py --auth-only  # only do the one-time YouTube authorization
   python auto_youtube.py --no-upload  # generate + render, but do not upload
-  python auto_youtube.py --force      # upload even if today's 3-video limit is reached
+  python auto_youtube.py --force      # upload even if today's 2-video limit is reached
   python auto_youtube.py --scheduled  # used by Task Scheduler (never opens a browser)
 """
 
@@ -63,7 +63,7 @@ TTS_VOICE = os.getenv("TTS_VOICE", "en-US-ChristopherNeural").strip()
 TTS_RATE = os.getenv("TTS_RATE", "+0%").strip()
 YOUTUBE_CATEGORY_ID = os.getenv("YOUTUBE_CATEGORY_ID", "27").strip()  # 27 = Education
 YOUTUBE_PRIVACY = os.getenv("YOUTUBE_PRIVACY", "public").strip()
-MAX_UPLOADS_PER_DAY = int(os.getenv("MAX_UPLOADS_PER_DAY", "3"))  # one per scheduled slot
+MAX_UPLOADS_PER_DAY = int(os.getenv("MAX_UPLOADS_PER_DAY", "2"))  # one per scheduled slot
 
 GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "90")) * 1000
 
