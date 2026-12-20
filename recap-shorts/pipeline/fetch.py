@@ -59,20 +59,20 @@ def norm_title(title):
 
 BAD_WORDS = ("trailer", "ipod", "colorized", "4k", "60fps", "double feature", "analysis", "excerpt",
              "silent", "documentary", "cartoon", "serial", "chapter", "episode", "newsreel", "festival",
-             "compilation", "collection", "nazi", "camps", "nudist", "sex", "madness", "propaganda", "war_department")
-BAD_SUBJECTS = "documentary OR propaganda OR newsreel OR nudist OR exploitation OR compilation OR educational OR sexploitation"
+             "compilation", "collection", "nazi", "camps", "nudist", "sex", "madness", "propaganda", "war_department",
+             "burlesque", "striptease", "teaserama", "pin-up", "que viva")
+BAD_SUBJECTS = "documentary OR propaganda OR newsreel OR nudist OR exploitation OR compilation OR educational OR sexploitation OR burlesque OR striptease"
 
 
-def discover(done_ids, done_titles, years=(1930, 1965), rows=300):
-    """Most-downloaded public-domain-licensed feature films not done yet (best first)."""
-    q = (f"collection:feature_films AND mediatype:movies AND year:[{years[0]} TO {years[1]}] "
-         f"AND licenseurl:*publicdomain* AND NOT subject:({BAD_SUBJECTS})")
-    out, seen = [], set(done_titles)
-    for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads"],
+def _search_films(q, done_ids, seen, limit=25, rows=300):
+    out = []
+    for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads", "color"],
                              sorts=["downloads desc"], params={"rows": rows}):
-        if len(out) >= 25:
+        if len(out) >= limit:
             break
-        ident, title = r["identifier"], str(r.get("title", ""))
+        ident, title = r.get("identifier"), str(r.get("title", ""))
+        if not ident:
+            continue
         nt = norm_title(title)
         if ident in done_ids or not nt or nt in seen or rights_status(r) != "public-domain":
             continue
@@ -80,6 +80,23 @@ def discover(done_ids, done_titles, years=(1930, 1965), rows=300):
             continue
         seen.add(nt)
         out.append(r)
+    return out
+
+
+def discover(done_ids, done_titles, years=(1930, 1965), color="prefer", color_years=(1930, 1975)):
+    """Most-downloaded public-domain-licensed feature films not done yet (best first).
+
+    color: "prefer" = colour films first, then black-and-white; "only" = colour only; "any" = no preference.
+    Colour films may be a little newer (color_years), since many 1970s colour films are public domain too.
+    """
+    base = f"collection:feature_films AND mediatype:movies AND licenseurl:*publicdomain* AND NOT subject:({BAD_SUBJECTS})"
+    seen = set(done_titles)
+    out = []
+    if color in ("prefer", "only"):
+        out += _search_films(f"{base} AND year:[{color_years[0]} TO {color_years[1]}] AND color:(color OR colour)",
+                             done_ids, seen)
+    if color != "only":
+        out += _search_films(f"{base} AND year:[{years[0]} TO {years[1]}]", done_ids, seen)
     return out
 
 
