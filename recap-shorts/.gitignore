@@ -1,0 +1,8 @@
+work/
+output/
+__pycache__/
+client_secret*.json
+token.json
+token.json.bak
+.env
+state/

@@ -1,0 +1,3 @@
+# One Internet Archive identifier per line. Find them with:  python run.py search "film name"
+# Put ! in front once you have checked the film is public domain and the item has no licence field.
+# !identifier_here

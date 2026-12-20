@@ -1,15 +1,14 @@
-name: YouTube Shorts (2x daily)
+name: YouTube Shorts (daily)
 
 on:
   schedule:
     # GitHub cron is UTC. IST = UTC+5:30. GitHub delays or drops scheduled runs at busy
     # minutes (:00, :30), so these use an off-peak minute and start ~13 min before the target.
-    - cron: "17 4 * * *"   # ~10:00 AM IST
-    - cron: "17 12 * * *"  # ~6:00 PM IST
+    - cron: "17 4 * * *"   # ~10:00 AM IST (once a day; the film recap Short posts in the evening)
   workflow_dispatch:
     inputs:
       force:
-        description: "Upload even if today's 2-video limit is reached"
+        description: "Upload even if today's upload limit is reached"
         type: boolean
         default: false
 
