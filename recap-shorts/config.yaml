@@ -5,6 +5,8 @@ outdir: output           # finished Shorts
 
 auto:                    # "python run.py auto": films.txt first, then Internet Archive discovery
   years: [1930, 1965]    # talkies only, old enough to be public domain
+  color: prefer          # prefer = colour films first, then b&w | only = colour only | any = no preference
+  color_years: [1930, 1975]  # year range for colour films
   min_minutes: 55        # skip shorts/trailers
   max_tries: 4           # unusable films are marked skipped and the next one is tried
 
