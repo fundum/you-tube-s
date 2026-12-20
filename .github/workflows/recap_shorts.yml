@@ -1,4 +1,4 @@
-name: Film Recap Shorts (2x daily)
+name: Film Recap Shorts (daily)
 
 # Fully automatic: pick a film (films.txt first, else a public-domain film found on the Internet Archive)
 # -> download -> transcribe -> Gemini writes the plan -> render -> upload to YouTube -> commit the records.
@@ -11,9 +11,8 @@ name: Film Recap Shorts (2x daily)
 on:
   schedule:
     # GitHub cron is UTC (IST = UTC+5:30). Off-peak minutes because GitHub delays runs at :00/:30.
-    # Starts ~12:15 PM and ~8:15 PM IST (after the facts Shorts); a run takes about 1-1.5 h.
-    - cron: "47 6 * * *"
-    - cron: "47 14 * * *"
+    # Once a day: starts ~4:45 PM IST and posts around 6 PM (facts Short posts ~10 AM); a run takes about 1-1.5 h.
+    - cron: "17 11 * * *"
   workflow_dispatch:
     inputs:
       film:

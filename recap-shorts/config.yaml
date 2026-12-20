@@ -52,5 +52,5 @@ upload:
   enabled: true                # true = upload to YouTube when credentials exist (still needs --upload)
   privacy: public              # private | unlisted | public
   category_id: "1"             # Film & Animation
-  daily_limit: 2               # max uploads per day (counted in uploads.json); --force overrides
+  daily_limit: 1               # max uploads per day (counted in uploads.json); --force overrides
   thumbnail: true              # set a custom thumbnail (needs a phone-verified channel)
