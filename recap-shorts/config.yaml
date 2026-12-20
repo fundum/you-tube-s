@@ -1,0 +1,56 @@
+# Recap Shorts pipeline settings
+
+workdir: work            # downloads, transcripts and intermediate files (git-ignored)
+outdir: output           # finished Shorts
+
+auto:                    # "python run.py auto": films.txt first, then Internet Archive discovery
+  years: [1930, 1965]    # talkies only, old enough to be public domain
+  min_minutes: 55        # skip shorts/trailers
+  max_tries: 4           # unusable films are marked skipped and the next one is tried
+
+transcribe:
+  model: small           # faster-whisper size: tiny | base | small | medium (bigger = slower, more accurate)
+  language: en
+
+plan:
+  # Gemini is used when GEMINI_API_KEY_1 / GEMINI_API_KEY_2 are set (env GEMINI_MODEL overrides).
+  # If both names stop working, a live Flash model is discovered automatically.
+  gemini_model: gemini-3.8-flash
+  gemini_fallback_model: gemini-3.5-flash-lite
+  model: claude-sonnet-5-5     # used when only ANTHROPIC_API_KEY is set
+  target_seconds: 100          # rough total length of the Short
+  max_tokens: 4000
+
+tts:
+  engine: edge                 # edge (free, needs internet) | espeak (offline fallback, robotic)
+  voice: en-US-ChristopherNeural
+  rate: "+6%"
+  pitch: "-4Hz"
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  framing: auto                # crop (face-tracked 9:16) | blurfill (full frame over blurred bg) | auto
+  min_crop_width: 540          # auto uses crop only if a 9:16 crop of the source is at least this wide
+  sharpen: true
+
+audio:
+  duck_original: 0.12          # original film audio level under the narration
+  music_volume: 0.10           # if music/ has tracks, one is mixed under the whole Short
+  loudness: -14                # LUFS target (YouTube normalises around here)
+
+captions:
+  font: DejaVu Sans            # file lives in fonts/
+  size: 74
+  position: 0.62               # vertical position of captions (0.5 = dead centre, higher = lower)
+  words_per_line: 3
+  highlight: true              # colour the word being spoken
+  highlight_colour: "&H0035D7FF"   # ASS BGR, this is warm yellow
+
+upload:
+  enabled: true                # true = upload to YouTube when credentials exist (still needs --upload)
+  privacy: public              # private | unlisted | public
+  category_id: "1"             # Film & Animation
+  daily_limit: 2               # max uploads per day (counted in uploads.json); --force overrides
+  thumbnail: true              # set a custom thumbnail (needs a phone-verified channel)
