@@ -66,7 +66,7 @@ BAD_SUBJECTS = "documentary OR propaganda OR newsreel OR nudist OR exploitation 
 
 def _search_films(q, done_ids, seen, limit=25, rows=300):
     out = []
-    for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads", "color"],
+    for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads", "color", "subject"],
                              sorts=["downloads desc"], params={"rows": rows}):
         if len(out) >= limit:
             break
@@ -83,32 +83,59 @@ def _search_films(q, done_ids, seen, limit=25, rows=300):
     return out
 
 
-def _any_of(words):
-    return "(" + " OR ".join(f'"{w}"' if " " in w else w for w in words) + ")"
+SCIFI = ("science fiction", "sci-fi", "scifi", "outer space")
 
 
-def discover(done_ids, done_titles, years=(1930, 1965), color="prefer", color_years=(1930, 1975),
-             genres=(), genre_years=(1930, 1975)):
-    """Most-downloaded public-domain-licensed feature films not done yet (best first).
+def _subjects(r):
+    s = r.get("subject") or []
+    return " ".join(s if isinstance(s, list) else [s]).lower()
 
-    genres: Internet Archive subject tags to prefer (e.g. horror, mystery, thriller); those films come
-    first, most popular first, then any other popular film once they run out.
-    color: "prefer" = colour films first, then black-and-white; "only" = colour only; "any" = no preference.
-    Colour films may be a little newer (color_years), since many 1970s colour films are public domain too.
+
+def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), ranking="imdb",
+             min_votes=1000, pool=600, pd_bonus=0.4, **_):
+    """Public-domain-licensed feature films not done yet, best first.
+
+    Films on Wikipedia's US public-domain list (a second rights check) get +pd_bonus on their score.
+    Ranking "imdb": every candidate is matched to IMDb and ranked by IMDb's weighted rating (rating and
+    number of votes together); films IMDb doesn't know, or with fewer than `min_votes` votes, are dropped.
+    Ranking "popular": Internet Archive downloads. Either way, films in `genres` (IMDb genres Horror,
+    Mystery, Thriller, Film-Noir, Crime, or matching Internet Archive subject tags) come first.
+    color: "prefer" = colour films first; "only" = colour only; "any" = colour and black-and-white alike.
     """
-    base = f"collection:feature_films AND mediatype:movies AND licenseurl:*publicdomain* AND NOT subject:({BAD_SUBJECTS})"
-    seen = set(done_titles)
-    out = []
-    if genres:
-        out += _search_films(f"{base} AND year:[{genre_years[0]} TO {genre_years[1]}] AND subject:{_any_of(genres)} "
-                             f'AND NOT subject:("science fiction" OR sci-fi OR scifi OR "outer space")',
-                             done_ids, seen)
-    if color in ("prefer", "only"):
-        out += _search_films(f"{base} AND year:[{color_years[0]} TO {color_years[1]}] AND color:(color OR colour)",
-                             done_ids, seen)
-    if color != "only":
-        out += _search_films(f"{base} AND year:[{years[0]} TO {years[1]}]", done_ids, seen)
-    return out
+    base = (f"collection:feature_films AND mediatype:movies AND licenseurl:*publicdomain* "
+            f"AND NOT subject:({BAD_SUBJECTS}) AND year:[{years[0]} TO {years[1]}]")
+    if color == "only":
+        base += " AND color:(color OR colour)"
+    cands = _search_films(base, done_ids, set(done_titles), limit=pool, rows=500)
+    index = None
+    if ranking == "imdb":
+        from . import imdb
+        index = imdb.load_index()
+    from . import pdlist
+    pd_films = pdlist.load()
+    genre_words = [g.lower() for g in genres]
+    ranked = []
+    for r in cands:
+        subj = _subjects(r)
+        is_colour = str(r.get("color", "")).lower() in ("color", "colour")
+        if index is not None:
+            m = imdb.lookup(index, r.get("title", ""), r.get("year", ""))
+            if not m or m["votes"] < min_votes:
+                continue
+            r["imdb"] = m
+            score = imdb.weighted(m["rating"], m["votes"])
+            in_genre = bool(genres) and (bool(set(m["genres"]) & imdb.THRILL) or any(g in subj for g in genre_words))
+            scifi = "Sci-Fi" in m["genres"]                 # IMDb genres beat uploader tags
+        else:
+            score = float(r.get("downloads") or 0)
+            in_genre = bool(genres) and any(g in subj for g in genre_words)
+            scifi = any(w in subj for w in SCIFI)
+        in_genre = in_genre and not scifi
+        r["pd_listed"] = pdlist.listed(pd_films, r.get("title", ""), r.get("year", ""))
+        bonus = pd_bonus if r["pd_listed"] else 0.0       # Wikipedia-confirmed films get a head start
+        ranked.append(((in_genre, color == "prefer" and is_colour, score + bonus), r))
+    ranked.sort(key=lambda x: x[0], reverse=True)
+    return [r for _, r in ranked]
 
 
 def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0):

@@ -140,6 +140,13 @@ jobs:
           key: colorization-v2-${{ hashFiles('recap-shorts/pipeline/colorize.py') }}
           restore-keys: colorization-v2-
 
+      - name: Cache IMDb and public-domain lists
+        uses: actions/cache@v4
+        with:
+          path: recap-shorts/cache
+          key: lookups-${{ github.run_id }}
+          restore-keys: lookups-
+
       - name: Cache background music
         uses: actions/cache@v4
         with:

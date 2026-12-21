@@ -9,3 +9,4 @@ state/
 models/colorization/
 music/*
 !music/.gitkeep
+cache/
