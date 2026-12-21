@@ -64,7 +64,8 @@ BAD_WORDS = ("trailer", "ipod", "colorized", "4k", "60fps", "double feature", "a
 BAD_SUBJECTS = "documentary OR propaganda OR newsreel OR nudist OR exploitation OR compilation OR educational OR sexploitation OR burlesque OR striptease"
 
 
-def _search_films(q, done_ids, seen, limit=25, rows=300):
+def _search_films(q, done_ids, seen, limit=25, rows=300, licensed=True):
+    """licensed=False also returns items without a licence (they must pass the Wikipedia check later)."""
     out = []
     for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads", "color", "subject"],
                              sorts=["downloads desc"], params={"rows": rows}):
@@ -74,7 +75,10 @@ def _search_films(q, done_ids, seen, limit=25, rows=300):
         if not ident:
             continue
         nt = norm_title(title)
-        if ident in done_ids or not nt or nt in seen or rights_status(r) != "public-domain":
+        status = rights_status(r)
+        if ident in done_ids or not nt or nt in seen or status == "cc-restricted":
+            continue
+        if status != "public-domain" and (licensed or status != "unknown"):
             continue
         if any(w in title.lower() or w in ident.lower() for w in BAD_WORDS):
             continue
@@ -84,6 +88,36 @@ def _search_films(q, done_ids, seen, limit=25, rows=300):
 
 
 SCIFI = ("science fiction", "sci-fi", "scifi", "outer space")
+PD_ITEMS = Path(__file__).resolve().parent.parent / "cache" / "ia_pd_list_items.json"
+
+
+def _pd_list_items(pd_films, years, max_age_days=30):
+    """Most-downloaded Internet Archive item for each film on Wikipedia's public-domain list.
+    The ~130 title searches are slow, so the result is cached for a month."""
+    import json
+    import time
+    if PD_ITEMS.exists():
+        data = json.loads(PD_ITEMS.read_text(encoding="utf-8"))
+        if time.time() - data["built"] < max_age_days * 86400:
+            return data["items"]
+    items = []
+    for f in pd_films:
+        if len(f) < 3 or not f[1] or not (min(f[1]) <= years[1] and max(f[1]) >= years[0]):
+            continue
+        name = f[2].replace('"', "")
+        q = f'mediatype:movies AND title:("{name}") AND NOT subject:({BAD_SUBJECTS})'
+        try:
+            for r in ia.search_items(q, fields=["identifier", "title", "year", "licenseurl", "downloads", "color",
+                                                "subject"], sorts=["downloads desc"], params={"rows": 20}):
+                if r.get("identifier") and norm_title(r.get("title", "")) == f[0]:
+                    items.append(r)
+                    break
+        except Exception as e:
+            print(f"[discover] lookup failed for {name}: {e}")
+    PD_ITEMS.parent.mkdir(parents=True, exist_ok=True)
+    PD_ITEMS.write_text(json.dumps({"built": time.time(), "items": items}), encoding="utf-8")
+    print(f"[discover] found {len(items)} of Wikipedia's public-domain films on the Internet Archive")
+    return items
 
 
 def _subjects(r):
@@ -102,17 +136,29 @@ def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), 
     Mystery, Thriller, Film-Noir, Crime, or matching Internet Archive subject tags) come first.
     color: "prefer" = colour films first; "only" = colour only; "any" = colour and black-and-white alike.
     """
-    base = (f"collection:feature_films AND mediatype:movies AND licenseurl:*publicdomain* "
-            f"AND NOT subject:({BAD_SUBJECTS}) AND year:[{years[0]} TO {years[1]}]")
+    films = f"mediatype:movies AND NOT subject:({BAD_SUBJECTS}) AND year:[{years[0]} TO {years[1]}]"
     if color == "only":
-        base += " AND color:(color OR colour)"
-    cands = _search_films(base, done_ids, set(done_titles), limit=pool, rows=500)
+        films += " AND color:(color OR colour)"
+    from . import pdlist
+    pd_films = pdlist.load()
+    seen = set(done_titles)
+    # 1) feature films labelled public domain by the uploader, then the same anywhere else on the archive
+    pd_label = f"{films} AND licenseurl:*publicdomain*"
+    cands = _search_films(f"{pd_label} AND collection:feature_films", done_ids, seen, limit=pool, rows=500)
+    cands += _search_films(pd_label, done_ids, seen, limit=pool, rows=500)
+    # 2) every film on Wikipedia's public-domain list, looked up by name (labelled or not)
+    for r in _pd_list_items(pd_films, years):
+        nt = norm_title(r.get("title", ""))
+        if r.get("identifier") in done_ids or nt in seen or rights_status(r) == "cc-restricted":
+            continue
+        if any(w in str(r.get("title", "")).lower() or w in r["identifier"].lower() for w in BAD_WORDS):
+            continue
+        seen.add(nt)
+        cands.append(r)
     index = None
     if ranking == "imdb":
         from . import imdb
         index = imdb.load_index()
-    from . import pdlist
-    pd_films = pdlist.load()
     genre_words = [g.lower() for g in genres]
     ranked = []
     for r in cands:
@@ -120,7 +166,7 @@ def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), 
         is_colour = str(r.get("color", "")).lower() in ("color", "colour")
         if index is not None:
             m = imdb.lookup(index, r.get("title", ""), r.get("year", ""))
-            if not m or m["votes"] < min_votes:
+            if not m or m["votes"] < min_votes or not years[0] <= m["year"] <= years[1]:
                 continue
             r["imdb"] = m
             score = imdb.weighted(m["rating"], m["votes"])
@@ -132,6 +178,9 @@ def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), 
             scifi = any(w in subj for w in SCIFI)
         in_genre = in_genre and not scifi
         r["pd_listed"] = pdlist.listed(pd_films, r.get("title", ""), r.get("year", ""))
+        r["needs_listing"] = rights_status(r) != "public-domain"
+        if r["needs_listing"] and not r["pd_listed"]:
+            continue                                     # unlabelled and unconfirmed: never used
         bonus = pd_bonus if r["pd_listed"] else 0.0       # Wikipedia-confirmed films get a head start
         ranked.append(((in_genre, color == "prefer" and is_colour, score + bonus), r))
     ranked.sort(key=lambda x: x[0], reverse=True)

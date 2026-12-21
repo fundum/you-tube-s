@@ -1,23 +1,24 @@
 name: YouTube Shorts (2x daily)
 
 # Two Shorts a day on the same channel:
-#   ~10:00 AM IST  facts Short       (auto_youtube.py)
-#   ~6:00 PM IST   film recap Short  (recap-shorts/run.py auto) — replaced the second facts Short
+#   ~10:00 AM IST  film scene edit   (recap-shorts/run.py edit) — one scene, music + cuts, no narration
+#   ~6:00 PM IST   film recap Short  (recap-shorts/run.py auto)
+# The facts Short (auto_youtube.py) now runs only when started by hand.
 on:
   schedule:
     # GitHub cron is UTC. IST = UTC+5:30. GitHub delays or drops scheduled runs at busy
     # minutes (:00, :30), so these use an off-peak minute and start ~13 min before the target.
-    - cron: "17 4 * * *"   # ~10:00 AM IST -> facts Short
+    - cron: "17 4 * * *"   # ~10:00 AM IST -> scene edit Short (reuses the last recap film's transcript)
     - cron: "17 12 * * *"  # ~6:00 PM IST  -> film recap Short (takes ~1-1.5 h, so it posts ~7-7:30 PM)
   workflow_dispatch:
     inputs:
       short:
         description: "Which Short to make"
         type: choice
-        options: [facts, recap]
-        default: facts
+        options: [edit, recap, facts]
+        default: edit
       film:
-        description: "Recap only: Internet Archive identifier (blank = automatic pick)"
+        description: "Recap or edit: Internet Archive identifier (blank = automatic pick)"
         required: false
         default: ""
       force:
@@ -35,9 +36,7 @@ concurrency:
 jobs:
   upload:
     name: Facts Short
-    if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '17 4 * * *') ||
-      (github.event_name == 'workflow_dispatch' && inputs.short == 'facts')
+    if: github.event_name == 'workflow_dispatch' && inputs.short == 'facts'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -94,10 +93,8 @@ jobs:
           if-no-files-found: ignore
 
   recap:
-    name: Film recap Short
-    if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '17 12 * * *') ||
-      (github.event_name == 'workflow_dispatch' && inputs.short == 'recap')
+    name: Film Short (${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'scene edit' || 'recap') || inputs.short }})
+    if: github.event_name == 'schedule' || inputs.short == 'recap' || inputs.short == 'edit'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     defaults:
@@ -154,12 +151,15 @@ jobs:
           key: music-${{ hashFiles('recap-shorts/config.yaml') }}
           restore-keys: music-
 
-      - name: Make and upload the recap Short
+      - name: Make and upload the Short
         env:
+          KIND: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'edit' || 'recap') || inputs.short }}
           FILM: ${{ inputs.film }}
           FORCE: ${{ inputs.force && '--force' || '' }}
         run: |
-          if [ -n "$FILM" ]; then
+          if [ "$KIND" = "edit" ]; then
+            python run.py edit --upload $FORCE ${FILM:+--film "$FILM"}
+          elif [ -n "$FILM" ]; then
             python run.py make "$FILM" --upload $FORCE
           else
             python run.py auto --upload $FORCE
@@ -170,7 +170,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in done.txt uploads.json plans/*.json; do [ -e "$f" ] && git add "$f"; done
+          for f in done.txt edits_done.txt uploads.json plans/*.json transcripts/*.json.gz; do [ -e "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then
             echo "Nothing to commit."
           else
@@ -183,7 +183,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: recap-short-${{ github.run_number }}
+          name: film-short-${{ github.run_number }}
           path: |
             recap-shorts/output/
             recap-shorts/plans/*.prompt.txt
