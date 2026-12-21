@@ -182,7 +182,7 @@ def edit_candidates(cfg):
     from pipeline.fetch import discover
     a = cfg.get("auto", {})
     print("[edit] no recap film waiting — looking for a public-domain film")
-    skipped = {l.split("\t")[0] for l in made if len(l) >= 2 and l[1] == "skipped"}
+    skipped = {p[0] for p in made if len(p) >= 2 and p[1] == "skipped"}
     found = discover(done | skipped, set(), tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
                      a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
     return [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})")
