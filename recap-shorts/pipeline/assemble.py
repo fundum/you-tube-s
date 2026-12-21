@@ -1,5 +1,4 @@
 """Render every segment to vertical video with captions, then join, add music and normalise loudness."""
-import random
 from pathlib import Path
 
 from .captions import write_ass
@@ -22,14 +21,84 @@ def _subs(ass_path):
     return f"subtitles='{_filter_path(ass_path)}':fontsdir='{_filter_path(ROOT / 'fonts')}'"
 
 
+_COLOUR = {}          # (start, dur) -> colourized clip path, filled by _colourize_all
+
+
+def _src(film, start, dur):
+    """ffmpeg input args for film[start:start+dur]: the colourized copy when there is one."""
+    clip = _COLOUR.get((round(start, 3), round(dur, 3)))
+    if clip:
+        return ["-t", f"{dur:.3f}", "-i", str(clip)]
+    return ["-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(film)]
+
+
+def _vo_ranges(seg, info):
+    """Film ranges (start, dur) a voiceover segment shows; its voice must already be synthesized."""
+    total = seg["_voice"][1] + 0.25                   # small breath between lines
+    lengths = [b - a for a, b in seg["clips"]]
+    L = sum(lengths)
+    return total, [(a, min(total * ln / L, info["duration"] - a)) for (a, _), ln in zip(seg["clips"], lengths)]
+
+
+def _colourize_all(film, info, plan, cfg, tmpdir):
+    """Colourize every clip of a black-and-white film, or none: all-or-nothing within the time budget."""
+    import time
+    c = cfg.get("colorize", {})
+    _COLOUR.clear()
+    if not c.get("enabled", True):
+        return
+    from .colorize import Colorizer, is_black_and_white
+    if not is_black_and_white(film, info["duration"]):
+        print("[color] film is already in colour")
+        return
+    ranges = []
+    for seg in plan["segments"]:
+        if seg["mode"] == "original_audio":
+            ranges.append((seg["start"], seg["end"] - seg["start"]))
+        else:
+            ranges += _vo_ranges(seg, info)[1]
+    budget = float(c.get("budget_minutes", 10)) * 60
+    start_t = time.time()
+    try:
+        col = Colorizer()
+        est = col.plan(film, info, sum(d for _, d in ranges), budget - (time.time() - start_t))
+    except Exception as e:
+        print(f"[color] colourizer unavailable ({e}); keeping black-and-white")
+        return
+    if est is None:
+        print("[color] would take longer than the budget; keeping black-and-white")
+        return
+    deadline = start_t + budget
+    done = {}
+    try:
+        for i, (a, d) in enumerate(ranges):
+            key = (round(a, 3), round(d, 3))
+            if key not in done:
+                done[key] = col.colorize_clip(film, info, a, d, tmpdir / f"colour_{i:02d}.mp4", deadline)
+    except (TimeoutError, RuntimeError) as e:
+        print(f"[color] stopped ({e}); keeping the whole Short black-and-white")
+        return
+    _COLOUR.update(done)
+    print(f"[color] colourized {len(done)} clips in {(time.time() - start_t) / 60:.1f} min")
+
+
+def _caption_y(info, cfg, mode):
+    """Lower third of the film picture: inside the centred picture for blurfill, of the frame for crop."""
+    W, H = cfg["video"]["width"], cfg["video"]["height"]
+    if mode == "crop":
+        return int(H * cfg["captions"].get("position", 0.66))
+    pic_h = int(W * 1.08) // 2 * 2 * info["height"] / info["width"]        # same size as framing.blurfill
+    return int((H - pic_h) / 2 + pic_h * 0.80)
+
+
 def _render_original(film, info, seg, transcript, out, cfg, mode, tmp):
     s, e = seg["start"], seg["end"]
     d = e - s
     cx = face_center_x(film, s, e) if mode == "crop" else 0.5
-    ass = write_ass(words_in_range(transcript, s, e), tmp.with_suffix(".ass"), cfg, lowercase=False)
+    ass = write_ass(words_in_range(transcript, s, e), tmp.with_suffix(".ass"), cfg, y=_caption_y(info, cfg, mode))
     vchain = filter_for_clip(info, cfg, mode, cx, "o")
     graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass)}[vout];"
-    inputs = ["-ss", f"{s:.3f}", "-t", f"{d:.3f}", "-i", str(film)]
+    inputs = _src(film, s, d)
     if info["has_audio"]:
         graph += f"[0:a]{AFMT}[aout]"
     else:
@@ -41,23 +110,18 @@ def _render_original(film, info, seg, transcript, out, cfg, mode, tmp):
 
 
 def _render_voiceover(film, info, seg, out, cfg, mode, tmp):
-    voice = tmp.with_suffix(".voice.wav")
-    vdur, words = synthesize(seg["text"], voice, cfg)
-    total = vdur + 0.25                               # small breath between lines
-    clips = seg["clips"]
-    lengths = [b - a for a, b in clips]
-    L = sum(lengths)
+    voice, _, words = seg["_voice"]
+    total, ranges = _vo_ranges(seg, info)
     inputs, vparts, aparts = [], [], []
-    for i, ((a, _), ln) in enumerate(zip(clips, lengths)):
-        di = min(total * ln / L, info["duration"] - a)
-        inputs += ["-ss", f"{a:.3f}", "-t", f"{di:.3f}", "-i", str(film)]
+    for i, (a, di) in enumerate(ranges):
+        inputs += _src(film, a, di)
         cx = face_center_x(film, a, a + di) if mode == "crop" else 0.5
         vparts.append(f"[{i}:v]{filter_for_clip(info, cfg, mode, cx, str(i))},trim=duration={di:.3f}[v{i}];")
         if info["has_audio"]:
             aparts.append(f"[{i}:a]{AFMT},atrim=duration={di:.3f},apad=whole_dur={di:.3f}[a{i}];")
-    k = len(clips)
+    k = len(ranges)
     inputs += ["-i", str(voice)]
-    ass = write_ass(words, tmp.with_suffix(".ass"), cfg, lowercase=True)
+    ass = write_ass(words, tmp.with_suffix(".ass"), cfg, lowercase=True, y=_caption_y(info, cfg, mode))
     graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass)}[vout];"
     duck = cfg["audio"]["duck_original"]
     if info["has_audio"] and duck > 0:
@@ -70,12 +134,28 @@ def _render_voiceover(film, info, seg, out, cfg, mode, tmp):
     return total
 
 
+def _merge(ranges, gap=0.05):
+    """Join touching narration blocks so the music doesn't dip between consecutive voiceover segments."""
+    out = []
+    for a, b in ranges:
+        if out and a - out[-1][1] <= gap:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    return out
+
+
 def assemble(film, info, plan, transcript, out_path, cfg, workdir):
     tmpdir = Path(workdir) / "segments"
     tmpdir.mkdir(parents=True, exist_ok=True)
     mode = choose_mode(info, cfg)
     print(f"[assemble] framing: {mode}")
-    parts, total = [], 0.0
+    for i, seg in enumerate(plan["segments"]):        # narration first: it fixes how long each clip runs
+        if seg["mode"] == "voiceover":
+            wav = tmpdir / f"seg_{i:02d}.voice.wav"
+            seg["_voice"] = (wav, *synthesize(seg["text"], wav, cfg))
+    _colourize_all(film, info, plan, cfg, tmpdir)
+    parts, total, narration = [], 0.0, []
     for i, seg in enumerate(plan["segments"]):
         out = tmpdir / f"seg_{i:02d}.mp4"
         tmp = tmpdir / f"seg_{i:02d}"
@@ -83,6 +163,7 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
             d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp)
         else:
             d = _render_voiceover(film, info, seg, out, cfg, mode, tmp)
+            narration.append((total, total + d))
         total += d
         parts.append(out)
         print(f"[assemble] {i + 1}/{len(plan['segments'])} {seg['mode']:<15} {d:5.1f}s")
@@ -92,12 +173,16 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
     joined = tmpdir / "joined.mp4"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listfile), "-c", "copy", str(joined)])
 
-    tracks = [p for p in (ROOT / "music").glob("*") if p.suffix.lower() in (".mp3", ".wav", ".m4a", ".ogg")]
+    from .music import pick_track
+    music, credit = pick_track(cfg)
     lufs = cfg["audio"]["loudness"]
-    if tracks:
-        music = random.choice(tracks)
-        mv = cfg["audio"]["music_volume"]
-        graph = (f"[1:a]{AFMT},volume={mv},afade=t=out:st={max(0, total - 2):.2f}:d=2[m];"
+    if music and narration:
+        plan["music_credit"] = credit
+        print(f"[assemble] music: {music.name} (under the narration only)")
+        mlufs, f = cfg["audio"].get("music_lufs", -33), 0.6   # f = fade in/out seconds at each narration block
+        # 1 inside narration, 0 during real film dialogue, with short ramps at every edge
+        env = "+".join(f"min(clip((t-{a:.2f})/{f},0,1),clip(({b:.2f}-t)/{f},0,1))" for a, b in _merge(narration))
+        graph = (f"[1:a]{AFMT},loudnorm=I={mlufs}:TP=-6,{AFMT},volume='{env}':eval=frame[m];"
                  f"[0:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I={lufs}:TP=-1.5:LRA=11[a]")
         run(["ffmpeg", "-y", "-i", str(joined), "-stream_loop", "-1", "-i", str(music), "-filter_complex", graph,
              "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",

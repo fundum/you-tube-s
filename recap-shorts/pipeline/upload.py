@@ -123,6 +123,8 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False):
     credit = f"Source: {meta['title']} ({meta.get('year', '')}), {meta['rights'].replace('-', ' ')}, {meta['source_url']}"
     if meta["source_url"] and meta["source_url"] not in desc:
         desc = f"{desc}\n\n{credit}".strip()
+    if plan.get("music_credit") and plan["music_credit"] not in desc:
+        desc = f"{desc}\n\n{plan['music_credit']}"
     desc = desc.replace("<", "").replace(">", "")[:4900]
     tags = [t.replace("<", "").replace(">", "") for t in plan.get("tags", [])][:15]
     body = {
