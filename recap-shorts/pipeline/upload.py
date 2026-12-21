@@ -84,14 +84,15 @@ def _today():
     return dt.date.today().isoformat()
 
 
-def uploads_today():
+def uploads_today(kind="recap"):
+    """Uploads of this kind today (entries from before kinds existed count as recaps)."""
     log = read_json(UPLOAD_LOG) if UPLOAD_LOG.exists() else []
-    return sum(1 for e in log if e.get("date") == _today())
+    return sum(1 for e in log if e.get("date") == _today() and e.get("kind", "recap") == kind)
 
 
-def _record(video_id, title, identifier):
+def _record(video_id, title, identifier, kind="recap"):
     log = read_json(UPLOAD_LOG) if UPLOAD_LOG.exists() else []
-    log.append({"date": _today(), "time": dt.datetime.now().strftime("%H:%M"), "id": video_id,
+    log.append({"date": _today(), "time": dt.datetime.now().strftime("%H:%M"), "id": video_id, "kind": kind,
                 "title": title, "film": identifier, "url": f"https://youtube.com/shorts/{video_id}"})
     write_json(UPLOAD_LOG, log)
 
@@ -99,21 +100,21 @@ def _record(video_id, title, identifier):
 def _thumbnail(video_path, plan):
     """JPEG from early in the first recap segment (the hook's end), under YouTube's 2 MB limit."""
     out = Path(video_path).with_suffix(".jpg")
-    first = plan["segments"][0]
+    first = (plan.get("segments") or [{"mode": "edit"}])[0]
     t = max(1.0, (first["end"] - first["start"]) * 0.8) if first["mode"] == "original_audio" else 2.0
     run(["ffmpeg", "-y", "-ss", f"{t:.2f}", "-i", str(video_path), "-frames:v", "1", "-q:v", "3", str(out)])
     return out
 
 
-def upload(video_path, plan, meta, cfg, force=False, allow_browser=False):
+def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="recap"):
     from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
 
     up = cfg["upload"]
     limit = int(up.get("daily_limit", 2))
-    if not force and uploads_today() >= limit:
-        print(f"[upload] already uploaded {uploads_today()} today (limit {limit}); skipping — use --force to override")
+    if not force and uploads_today(kind) >= limit:
+        print(f"[upload] already uploaded {uploads_today(kind)} {kind} today (limit {limit}); skipping — use --force")
         return None
 
     yt = build("youtube", "v3", credentials=_credentials(allow_browser), cache_discovery=False)
@@ -160,7 +161,7 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False):
 
     vid = resp["id"]
     print(f"[upload] https://youtube.com/shorts/{vid} ({up['privacy']})")
-    _record(vid, title, meta["identifier"])
+    _record(vid, title, meta["identifier"], kind)
 
     if up.get("thumbnail", True):
         try:

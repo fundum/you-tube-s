@@ -12,7 +12,7 @@ import urllib.request
 from .common import ROOT
 
 PAGE = "List of films in the public domain in the United States"
-CACHE = ROOT / "cache" / "wikipedia_pd_v2.json"
+CACHE = ROOT / "cache" / "wikipedia_pd_v3.json"
 
 
 def _download():
@@ -32,7 +32,7 @@ def _parse(wikitext):
         rest = re.sub(r"<ref[^>]*/>|<ref.*?</ref>|\{\{efn.*?\}\}\}?", " ", row[m.end():], flags=re.S)
         years = sorted({int(y) for y in re.findall(r"\b(1[89]\d\d|20[0-2]\d)\b", rest)})
         title = m.group(2) or re.sub(r"\s*\((?:\d{4} )?film\)$", "", m.group(1))
-        films.append([norm_title(title), years])        # any year in the row (notes may add others)
+        films.append([norm_title(title), years, title])  # any year in the row (notes may add others)
     return films
 
 
@@ -60,4 +60,4 @@ def listed(films, title, year):
         y = int(str(year)[:4])
     except ValueError:
         y = None
-    return any(n == t and (not ys or y is None or any(abs(fy - y) <= 1 for fy in ys)) for n, ys in films)
+    return any(f[0] == t and (not f[1] or y is None or any(abs(fy - y) <= 1 for fy in f[1])) for f in films)

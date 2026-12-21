@@ -14,7 +14,7 @@ auto:                    # "python run.py auto": films.txt first, then Internet 
   max_tries: 4           # unusable films are marked skipped and the next one is tried
 
 colorize:                # black-and-white films get their Short's clips colourized (CPU, OpenCV DNN)
-  enabled: true
+  enabled: false         # off: Shorts upload in the original black-and-white (faster)
   budget_minutes: 10     # all-or-nothing: if it can't finish in time, the Short stays black-and-white
 
 transcribe:
@@ -75,3 +75,17 @@ upload:
   category_id: "1"             # Film & Animation
   daily_limit: 1               # max uploads per day (counted in uploads.json); --force overrides
   thumbnail: true              # set a custom thumbnail (needs a phone-verified channel)
+
+edit:                          # "python run.py edit": one scene, music + cuts, the film's own dialogue, no narration
+  aspect: auto                 # auto (4:5 for >=720p sources, else 1:1) | 4:5 | 1:1
+  banner_height: 300           # white hook banner above the footage
+  min_seconds: 20
+  max_seconds: 58
+  caption_size: 88             # neon word-by-word captions
+  grade: "eq=contrast=1.18:saturation=1.22,unsharp=5:5:1.0"
+  whisper_model: base          # only when the film has no saved transcript from a recap
+  music: true
+  music_tracks: [Hitman, Killers, Volatile Reaction, Dark Fog, The Descent, Darkling, Unholy Knight, Ice Demon]
+  music_slowdown: 0.88         # slowed + reverb; 1 = off
+  music_reverb: true
+  music_lufs: -27              # music level before mixing under the dialogue

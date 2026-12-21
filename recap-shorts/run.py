@@ -5,6 +5,7 @@
   python run.py make <identifier>                     build a Short from one film
   python run.py next                                  build from the next film in films.txt
   python run.py auto --upload                         unattended: films.txt, else find a public-domain film
+  python run.py edit --upload                         unattended scene edit (music + cuts, no narration)
   python run.py local film.mp4 --title "My Film"      use a video file you own instead
 Add --upload to send the result to YouTube (needs YT_* secrets and upload.enabled: true).
 """
@@ -17,10 +18,31 @@ from pathlib import Path
 from pipeline.common import ROOT, load_config, probe, write_json
 
 QUEUE, DONE = ROOT / "films.txt", ROOT / "done.txt"
+EDITS = ROOT / "edits_done.txt"
+TRANSCRIPTS = ROOT / "transcripts"
 
 
 def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "short"
+
+
+def save_transcript(ident, transcript):
+    """Compressed copy in transcripts/ (committed by CI) so the scene edit can reuse it without re-transcribing."""
+    import gzip
+    import json
+    TRANSCRIPTS.mkdir(exist_ok=True)
+    with gzip.open(TRANSCRIPTS / f"{ident}.json.gz", "wt", encoding="utf-8") as f:
+        json.dump(transcript, f, separators=(",", ":"))
+
+
+def load_transcript(ident):
+    import gzip
+    import json
+    p = TRANSCRIPTS / f"{ident}.json.gz"
+    if not p.exists():
+        return None
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        return json.load(f)
 
 
 def build(meta, cfg, do_upload=False, force=False, strict=False):
@@ -43,6 +65,7 @@ def build(meta, cfg, do_upload=False, force=False, strict=False):
     transcript = transcribe(film, ROOT / "state" / meta["identifier"] / "transcript.json", model, cfg["transcribe"]["language"])
     if strict and len(transcript) < 80:
         raise SkipFilm(f"only {len(transcript)} lines of dialogue")
+    save_transcript(meta["identifier"], transcript)
     plan = make_plan(meta, transcript, info["duration"], cfg)
     out_dir = ROOT / cfg["outdir"]
     out_dir.mkdir(exist_ok=True)
@@ -56,7 +79,7 @@ def build(meta, cfg, do_upload=False, force=False, strict=False):
         if not cfg["upload"]["enabled"]:
             print("[upload] skipped: set upload.enabled: true in config.yaml")
         elif have_credentials() or interactive:
-            upload(out, plan, meta, cfg, force=force, allow_browser=interactive)
+            upload(out, plan, meta, cfg, force=force, allow_browser=interactive, kind="recap")
         else:
             print("[upload] skipped: no YouTube token (run  python -m pipeline.upload auth  or set YOUTUBE_TOKEN_JSON)")
     return out
@@ -111,8 +134,8 @@ def auto(cfg, do_upload, force):
     from pipeline.fetch import SkipFilm, discover, fetch
     if do_upload and cfg["upload"]["enabled"] and not force:
         from pipeline.upload import uploads_today
-        if uploads_today() >= int(cfg["upload"].get("daily_limit", 2)):
-            print(f"[auto] daily upload limit reached ({uploads_today()} today) — nothing to do")
+        if uploads_today("recap") >= int(cfg["upload"].get("daily_limit", 2)):
+            print(f"[auto] daily upload limit reached ({uploads_today('recap')} recap today) — nothing to do")
             return None
     a = cfg.get("auto", {})
     done_ids, done_titles = read_done()
@@ -122,8 +145,9 @@ def auto(cfg, do_upload, force):
         print("[auto] films.txt is empty — looking for a public-domain film on the Internet Archive")
         found = discover(done_ids, done_titles, tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
                          a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
-        candidates = [(r["identifier"], False, f"{r.get('title', '')} ({r.get('year', '')})"
+        candidates = [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})"
                        + (f", IMDb {r['imdb']['rating']} from {r['imdb']['votes']:,} votes" if r.get("imdb") else ""))
+                      + (", no licence label but on Wikipedia's public-domain list" if r.get("needs_listing") else "")
                       for r in found]
     if not candidates:
         sys.exit("[auto] no usable film found")
@@ -140,6 +164,84 @@ def auto(cfg, do_upload, force):
         mark_done(ident, "made", meta["title"])
         return out
     sys.exit("[auto] every candidate film was unusable this run")
+
+
+def read_edits():
+    return {l.split("\t")[0] for l in EDITS.read_text(encoding="utf-8").splitlines() if l.strip()} \
+        if EDITS.exists() else set()
+
+
+def edit_candidates(cfg):
+    """Recap films (newest first) whose transcript is saved and that have no scene edit yet, then new films."""
+    done = read_edits()
+    made = [l.split("\t") for l in DONE.read_text(encoding="utf-8").splitlines()] if DONE.exists() else []
+    out = [(p[0], True, f"recap film: {p[2] if len(p) > 2 else ''}") for p in reversed(made)
+           if len(p) >= 2 and p[1] == "made" and p[0] not in done and (TRANSCRIPTS / f"{p[0]}.json.gz").exists()]
+    if out:
+        return out
+    from pipeline.fetch import discover
+    a = cfg.get("auto", {})
+    print("[edit] no recap film waiting — looking for a public-domain film")
+    skipped = {l.split("\t")[0] for l in made if len(l) >= 2 and l[1] == "skipped"}
+    found = discover(done | skipped, set(), tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
+                     a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
+    return [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})")
+            for r in found]
+
+
+def edit(cfg, do_upload, force, film=None):
+    """Scene edit Short: one scene with cuts, music and neon captions, no narration."""
+    from pipeline.edit import make_edit_plan, render_edit
+    from pipeline.fetch import SkipFilm, fetch
+    from pipeline.transcribe import transcribe
+    if do_upload and cfg["upload"]["enabled"] and not force:
+        from pipeline.upload import uploads_today
+        if uploads_today("edit") >= int(cfg["upload"].get("daily_limit", 2)):
+            print(f"[edit] daily upload limit reached ({uploads_today('edit')} edit today) — nothing to do")
+            return None
+    a = cfg.get("auto", {})
+    candidates = [(film, True, "chosen")] if film else edit_candidates(cfg)
+    for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
+        print(f"[edit] trying {ident} ({label})")
+        try:
+            meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
+                         min_minutes=a.get("min_minutes", 55))
+            info = probe(meta["video_path"])
+            if not info["has_audio"]:
+                raise SkipFilm("silent film (no audio track)")
+            transcript = load_transcript(ident)
+            if transcript is None:
+                model = os.environ.get("WHISPER_MODEL") or cfg.get("edit", {}).get("whisper_model", "base")
+                transcript = transcribe(meta["video_path"], ROOT / "state" / ident / "transcript.json", model,
+                                        cfg["transcribe"]["language"])
+                if len(transcript) < 80:
+                    raise SkipFilm(f"only {len(transcript)} lines of dialogue")
+                save_transcript(ident, transcript)
+            plan = make_edit_plan(meta, transcript, info["duration"], cfg)
+        except SkipFilm as e:
+            print(f"[edit] skipping {ident}: {e}")
+            with open(EDITS, "a", encoding="utf-8") as f:
+                f.write(f"{ident}\tskipped\t{str(e)[:80]}\n")
+            continue
+        out_dir = ROOT / cfg["outdir"]
+        out_dir.mkdir(exist_ok=True)
+        out = out_dir / f"{slug(ident)}-edit.mp4"
+        work = ROOT / cfg["workdir"] / ident
+        render_edit(meta["video_path"], info, plan, transcript, out, cfg, work)
+        write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
+                                              "tags": plan["tags"], "hook": plan["hook"], "clips": plan["clips"],
+                                              "source": meta["source_url"]})
+        if do_upload and cfg["upload"]["enabled"]:
+            from pipeline.upload import have_credentials, upload
+            interactive = sys.stdin.isatty() and not os.environ.get("CI")
+            if have_credentials() or interactive:
+                upload(out, plan, meta, cfg, force=force, allow_browser=interactive, kind="edit")
+            else:
+                print("[upload] skipped: no YouTube token")
+        with open(EDITS, "a", encoding="utf-8") as f:
+            f.write(f"{ident}\tmade\t{meta['title']}\n")
+        return out
+    sys.exit("[edit] no usable film this run")
 
 
 def next_in_queue():
@@ -161,11 +263,13 @@ def main():
     m = sub.add_parser("make"); m.add_argument("identifier"); m.add_argument("--rights-checked", action="store_true")
     n = sub.add_parser("next")
     au = sub.add_parser("auto", help="unattended: films.txt first, else discover a public-domain film")
+    ed = sub.add_parser("edit", help="scene edit: one scene, music + cuts, no narration")
+    ed.add_argument("--film", help="Internet Archive identifier (rights checked by you)")
     pr = sub.add_parser("prepare"); pr.add_argument("query_or_id"); pr.add_argument("--rights-checked", action="store_true")
     pr.add_argument("--config")
     l = sub.add_parser("local"); l.add_argument("video"); l.add_argument("--title", required=True)
     l.add_argument("--year", default="")
-    for p in (m, n, l, au):
+    for p in (m, n, l, au, ed):
         p.add_argument("--upload", action="store_true")
         p.add_argument("--force", action="store_true", help="upload even if today's upload limit is reached")
         p.add_argument("--config")
@@ -187,6 +291,9 @@ def main():
 
     if a.cmd == "auto":
         auto(cfg, a.upload, a.force)
+        return
+    if a.cmd == "edit":
+        edit(cfg, a.upload, a.force, a.film)
         return
 
     from pipeline.fetch import SkipFilm, fetch

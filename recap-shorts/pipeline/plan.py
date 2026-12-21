@@ -113,7 +113,8 @@ def _discover_flash(client):
     return sorted(set(found), key=ver, reverse=True)[:3]
 
 
-def _ask_gemini(prompt, duration, cfg):
+def _ask_gemini(prompt, duration, cfg, check=None):
+    check = check or (lambda plan: validate(plan, duration))
     from google import genai
     from google.genai import types
 
@@ -134,7 +135,7 @@ def _ask_gemini(prompt, duration, cfg):
                         model=model, contents=ask,
                         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8,
                                                            max_output_tokens=p.get("max_tokens", 4000) * 2))
-                    return validate(_extract_json(resp.text or ""), duration)
+                    return check(_extract_json(resp.text or ""))
                 except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:   # bad JSON: ask again
                     last_err = e
                     ask = prompt + f"\n\nYour previous reply was invalid ({e}). Return valid JSON only."

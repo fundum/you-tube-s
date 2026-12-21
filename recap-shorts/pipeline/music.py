@@ -18,15 +18,15 @@ CREDIT = ('Music: "{title}" by Kevin MacLeod (incompetech.com)\n'
 EXTS = (".mp3", ".wav", ".m4a", ".ogg")
 
 
-def _file_for(title):
-    return MUSIC_DIR / (title.lower().replace(" ", "_") + ".mp3")
+def _file_for(title, folder=MUSIC_DIR):
+    return folder / (title.lower().replace(" ", "_") + ".mp3")
 
 
-def ensure_tracks(titles):
+def ensure_tracks(titles, folder=MUSIC_DIR):
     """Download any missing configured tracks. Failures are skipped: music is optional."""
-    MUSIC_DIR.mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     for title in titles:
-        f = _file_for(title)
+        f = _file_for(title, folder)
         if f.exists() and f.stat().st_size > 500_000:
             continue
         try:
@@ -41,13 +41,15 @@ def ensure_tracks(titles):
             print(f"[music] could not get {title}: {e}")
 
 
-def pick_track(cfg):
-    """(path, credit) of a random track, or (None, "") when music is off or unavailable."""
-    a = cfg["audio"]
+def pick_track(cfg, kind="recap"):
+    """(path, credit) of a random track, or (None, "") when music is off or unavailable.
+    Recaps use music/ (audio.music_tracks); scene edits use music/edit/ (edit.music_tracks)."""
+    a = cfg["audio"] if kind == "recap" else cfg.get("edit", {})
     if not a.get("music", True):
         return None, ""
-    ensure_tracks(a.get("music_tracks", []))
-    tracks = [p for p in MUSIC_DIR.glob("*") if p.suffix.lower() in EXTS and p.stat().st_size > 500_000]
+    folder = MUSIC_DIR if kind == "recap" else MUSIC_DIR / kind
+    ensure_tracks(a.get("music_tracks", []), folder)
+    tracks = [p for p in folder.glob("*") if p.suffix.lower() in EXTS and p.stat().st_size > 500_000]
     if not tracks:
         return None, ""
     track = random.choice(tracks)
