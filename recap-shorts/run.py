@@ -122,7 +122,8 @@ def auto(cfg, do_upload, force):
         print("[auto] films.txt is empty — looking for a public-domain film on the Internet Archive")
         candidates = [(r["identifier"], False, r.get("title", ""))
                       for r in discover(done_ids, done_titles, tuple(a.get("years", (1930, 1965))),
-                                       a.get("color", "prefer"), tuple(a.get("color_years", (1930, 1975))))]
+                                       a.get("color", "prefer"), tuple(a.get("color_years", (1930, 1975))),
+                                       a.get("genres", []), tuple(a.get("genre_years", (1930, 1975))))]
     if not candidates:
         sys.exit("[auto] no usable film found")
     for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
