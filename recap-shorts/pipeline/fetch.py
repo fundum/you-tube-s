@@ -83,15 +83,26 @@ def _search_films(q, done_ids, seen, limit=25, rows=300):
     return out
 
 
-def discover(done_ids, done_titles, years=(1930, 1965), color="prefer", color_years=(1930, 1975)):
+def _any_of(words):
+    return "(" + " OR ".join(f'"{w}"' if " " in w else w for w in words) + ")"
+
+
+def discover(done_ids, done_titles, years=(1930, 1965), color="prefer", color_years=(1930, 1975),
+             genres=(), genre_years=(1930, 1975)):
     """Most-downloaded public-domain-licensed feature films not done yet (best first).
 
+    genres: Internet Archive subject tags to prefer (e.g. horror, mystery, thriller); those films come
+    first, most popular first, then any other popular film once they run out.
     color: "prefer" = colour films first, then black-and-white; "only" = colour only; "any" = no preference.
     Colour films may be a little newer (color_years), since many 1970s colour films are public domain too.
     """
     base = f"collection:feature_films AND mediatype:movies AND licenseurl:*publicdomain* AND NOT subject:({BAD_SUBJECTS})"
     seen = set(done_titles)
     out = []
+    if genres:
+        out += _search_films(f"{base} AND year:[{genre_years[0]} TO {genre_years[1]}] AND subject:{_any_of(genres)} "
+                             f'AND NOT subject:("science fiction" OR sci-fi OR scifi OR "outer space")',
+                             done_ids, seen)
     if color in ("prefer", "only"):
         out += _search_films(f"{base} AND year:[{color_years[0]} TO {color_years[1]}] AND color:(color OR colour)",
                              done_ids, seen)

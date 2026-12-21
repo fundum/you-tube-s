@@ -5,6 +5,8 @@ outdir: output           # finished Shorts
 
 auto:                    # "python run.py auto": films.txt first, then Internet Archive discovery
   years: [1930, 1965]    # talkies only, old enough to be public domain
+  genres: [horror, mystery, thriller, suspense, psychological, noir, film noir, crime, detective, murder, supernatural]
+  genre_years: [1930, 1975]  # these genres come first (most popular first), then any popular film
   color: any             # any = most popular first | prefer = colour films first | only = colour only
   color_years: [1930, 1975]  # year range for colour films
   min_minutes: 55        # skip shorts/trailers
