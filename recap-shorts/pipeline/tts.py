@@ -1,5 +1,6 @@
 """Narration audio + word timings."""
 import asyncio
+import time
 from pathlib import Path
 
 from .common import audio_duration, run
@@ -39,11 +40,23 @@ def synthesize(text, out_wav, cfg):
     engine = t["engine"]
     if engine == "edge":
         mp3 = out_wav.with_suffix(".mp3")
-        try:
-            words = asyncio.run(_edge(text, mp3, t["voice"], t["rate"], t["pitch"]))
-            run(["ffmpeg", "-y", "-i", str(mp3), "-ar", "48000", "-ac", "2", str(out_wav)])
-        except Exception as e:                      # service unreachable: fall back so the run still finishes
-            print(f"[tts] edge-tts failed ({e}); falling back to espeak")
+        voices = [t["voice"]] + [v for v in [t.get("fallback_voice")] if v and v != t["voice"]]
+        last = None
+        for voice in voices:                        # the service drops connections now and then: retry
+            for attempt in range(4):
+                try:
+                    words = asyncio.run(_edge(text, mp3, voice, t["rate"], t["pitch"]))
+                    run(["ffmpeg", "-y", "-i", str(mp3), "-ar", "48000", "-ac", "2", str(out_wav)])
+                    last = None
+                    break
+                except Exception as e:
+                    last = e
+                    time.sleep(3 * (attempt + 1))
+            if last is None:
+                break
+            print(f"[tts] {voice} unavailable ({str(last)[:120]})")
+        if last is not None:                        # service unreachable: fall back so the run still finishes
+            print("[tts] falling back to espeak")
             engine = "espeak"
     if engine != "edge":
         raw = out_wav.with_suffix(".raw.wav")

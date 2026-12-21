@@ -6,3 +6,6 @@ token.json
 token.json.bak
 .env
 state/
+models/colorization/
+music/*
+!music/.gitkeep

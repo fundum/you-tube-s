@@ -133,6 +133,20 @@ jobs:
           key: whisper-${{ hashFiles('recap-shorts/config.yaml') }}
           restore-keys: whisper-
 
+      - name: Cache colourization model
+        uses: actions/cache@v4
+        with:
+          path: recap-shorts/models/colorization
+          key: colorization-v2-${{ hashFiles('recap-shorts/pipeline/colorize.py') }}
+          restore-keys: colorization-v2-
+
+      - name: Cache background music
+        uses: actions/cache@v4
+        with:
+          path: recap-shorts/music
+          key: music-${{ hashFiles('recap-shorts/config.yaml') }}
+          restore-keys: music-
+
       - name: Make and upload the recap Short
         env:
           FILM: ${{ inputs.film }}

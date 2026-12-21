@@ -5,10 +5,14 @@ outdir: output           # finished Shorts
 
 auto:                    # "python run.py auto": films.txt first, then Internet Archive discovery
   years: [1930, 1965]    # talkies only, old enough to be public domain
-  color: prefer          # prefer = colour films first, then b&w | only = colour only | any = no preference
+  color: any             # any = most popular first | prefer = colour films first | only = colour only
   color_years: [1930, 1975]  # year range for colour films
   min_minutes: 55        # skip shorts/trailers
   max_tries: 4           # unusable films are marked skipped and the next one is tried
+
+colorize:                # black-and-white films get their Short's clips colourized (CPU, OpenCV DNN)
+  enabled: true
+  budget_minutes: 10     # all-or-nothing: if it can't finish in time, the Short stays black-and-white
 
 transcribe:
   model: small           # faster-whisper size: tiny | base | small | medium (bigger = slower, more accurate)
@@ -25,9 +29,10 @@ plan:
 
 tts:
   engine: edge                 # edge (free, needs internet) | espeak (offline fallback, robotic)
-  voice: en-US-ChristopherNeural
-  rate: "+6%"
-  pitch: "-4Hz"
+  voice: en-US-AndrewMultilingualNeural   # smooth, deep storyteller (closest free match to recap narrators)
+  rate: "+8%"
+  pitch: "-6Hz"
+  fallback_voice: en-US-ChristopherNeural   # used if the main voice keeps failing
 
 video:
   width: 1080
@@ -39,16 +44,27 @@ video:
 
 audio:
   duck_original: 0.12          # original film audio level under the narration
-  music_volume: 0.10           # if music/ has tracks, one is mixed under the whole Short
+  music: true                  # background music under the narration (fades out for real film dialogue)
+  music_lufs: -33              # music loudness under the narration (higher = louder, e.g. -30)
+  music_tracks:                # Kevin MacLeod, CC BY 4.0 — downloaded on demand, credited in each description
+    - Crypto
+    - Lightless Dawn
+    - Echoes of Time v2
+    - Long Note Four
   loudness: -14                # LUFS target (YouTube normalises around here)
 
-captions:
-  font: DejaVu Sans            # file lives in fonts/
-  size: 74
-  position: 0.62               # vertical position of captions (0.5 = dead centre, higher = lower)
-  words_per_line: 3
+captions:                      # word-by-word karaoke captions
+  font: Montserrat Black       # file lives in fonts/ (SIL Open Font License)
+  size: 98
+  uppercase: true
+  outline: 7
+  shadow: 3
+  position: 0.66               # crop framing only; blurfill puts captions in the lower third of the picture
+  words_per_line: 3            # phrases of 2-3 words, broken at punctuation
+  max_chars: 14
+  pop: true                    # small pop-in when a phrase appears
   highlight: true              # colour the word being spoken
-  highlight_colour: "&H0035D7FF"   # ASS BGR, this is warm yellow
+  highlight_colour: "&H0000FFFF&"  # ASS BGR: bright yellow
 
 upload:
   enabled: true                # true = upload to YouTube when credentials exist (still needs --upload)

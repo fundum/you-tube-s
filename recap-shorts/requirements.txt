@@ -3,7 +3,7 @@ edge-tts>=7.0
 internetarchive>=5.0
 google-genai>=1.0
 anthropic>=0.40
-opencv-python-headless>=4.8
+opencv-python-headless>=4.8,<5   # 5.x dropped the Caffe loader used for colourization
 numpy
 pyyaml
 google-api-python-client
