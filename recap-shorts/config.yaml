@@ -4,11 +4,12 @@ workdir: work            # downloads, transcripts and intermediate files (git-ig
 outdir: output           # finished Shorts
 
 auto:                    # "python run.py auto": films.txt first, then Internet Archive discovery
-  years: [1930, 1965]    # talkies only, old enough to be public domain
+  years: [1930, 1975]    # talkies; still must carry a public-domain licence on the Internet Archive
+  ranking: imdb          # imdb = IMDb weighted rating (rating x votes) | popular = Internet Archive downloads
+  min_votes: 1000        # ignore films with fewer IMDb votes
   genres: [horror, mystery, thriller, suspense, psychological, noir, film noir, crime, detective, murder, supernatural]
-  genre_years: [1930, 1975]  # these genres come first (most popular first), then any popular film
-  color: any             # any = most popular first | prefer = colour films first | only = colour only
-  color_years: [1930, 1975]  # year range for colour films
+                         # these genres come first (best rated first), then any other well-rated film
+  color: any             # any = colour and black-and-white alike | prefer = colour first | only = colour only
   min_minutes: 55        # skip shorts/trailers
   max_tries: 4           # unusable films are marked skipped and the next one is tried
 
