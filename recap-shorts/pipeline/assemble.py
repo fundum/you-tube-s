@@ -17,7 +17,9 @@ def _filter_path(p):
     return Path(p).resolve().as_posix().replace(":", r"\:")
 
 
-def _subs(ass_path):
+def _subs(ass_path, cfg=None):
+    if cfg is not None and not cfg["captions"].get("enabled", True):
+        return "null"
     return f"subtitles='{_filter_path(ass_path)}':fontsdir='{_filter_path(ROOT / 'fonts')}'"
 
 
@@ -85,6 +87,8 @@ def _colourize_all(film, info, plan, cfg, tmpdir):
 def _caption_y(info, cfg, mode):
     """Lower third of the film picture: inside the centred picture for blurfill, of the frame for crop."""
     W, H = cfg["video"]["width"], cfg["video"]["height"]
+    if mode == "fit":
+        return int(H * 0.84)
     if mode == "crop":
         return int(H * cfg["captions"].get("position", 0.66))
     pic_h = int(W * 1.08) // 2 * 2 * info["height"] / info["width"]        # same size as framing.blurfill
@@ -97,7 +101,7 @@ def _render_original(film, info, seg, transcript, out, cfg, mode, tmp):
     cx = face_center_x(film, s, e) if mode == "crop" else 0.5
     ass = write_ass(words_in_range(transcript, s, e), tmp.with_suffix(".ass"), cfg, y=_caption_y(info, cfg, mode))
     vchain = filter_for_clip(info, cfg, mode, cx, "o")
-    graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass)}[vout];"
+    graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass, cfg)}[vout];"
     inputs = _src(film, s, d)
     if info["has_audio"]:
         graph += f"[0:a]{AFMT}[aout]"
@@ -122,7 +126,7 @@ def _render_voiceover(film, info, seg, out, cfg, mode, tmp):
     k = len(ranges)
     inputs += ["-i", str(voice)]
     ass = write_ass(words, tmp.with_suffix(".ass"), cfg, lowercase=True, y=_caption_y(info, cfg, mode))
-    graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass)}[vout];"
+    graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass, cfg)}[vout];"
     duck = cfg["audio"]["duck_original"]
     if info["has_audio"] and duck > 0:
         graph += "".join(aparts) + "".join(f"[a{i}]" for i in range(k)) + f"concat=n={k}:v=0:a=1,volume={duck}[bed];"
@@ -159,6 +163,7 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
     for i, seg in enumerate(plan["segments"]):
         out = tmpdir / f"seg_{i:02d}.mp4"
         tmp = tmpdir / f"seg_{i:02d}"
+        seg["_t"] = total                             # start time in the finished video (for chapters)
         if seg["mode"] == "original_audio":
             d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp)
         else:
@@ -166,6 +171,7 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
             narration.append((total, total + d))
         total += d
         parts.append(out)
+        seg["_d"] = d
         print(f"[assemble] {i + 1}/{len(plan['segments'])} {seg['mode']:<15} {d:5.1f}s")
 
     listfile = tmpdir / "list.txt"

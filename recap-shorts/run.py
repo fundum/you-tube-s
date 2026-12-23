@@ -6,6 +6,7 @@
   python run.py next                                  build from the next film in films.txt
   python run.py auto --upload                         unattended: films.txt, else find a public-domain film
   python run.py edit --upload                         unattended scene edit (music + cuts, no narration)
+  python run.py long --upload                         unattended 16:9 full-movie recap (~10 min, chapters)
   python run.py local film.mp4 --title "My Film"      use a video file you own instead
 Add --upload to send the result to YouTube (needs YT_* secrets and upload.enabled: true).
 """
@@ -257,6 +258,87 @@ def edit(cfg, do_upload, force, film=None):
     sys.exit("[edit] no usable film this run")
 
 
+def long_video(cfg, do_upload, force, film=None):
+    """16:9 full-movie recap of the latest recap film (its transcript is saved), else of a new film."""
+    from pipeline.fetch import SkipFilm, discover, fetch, norm_title
+    from pipeline.longform import chapters, long_config, make_long_plan, records_dir, thumbnail
+    from pipeline.assemble import assemble
+    from pipeline.transcribe import transcribe
+    cfg = long_config(cfg)
+    rec = records_dir()
+    done_file = rec / "long_done.txt"
+    if do_upload and cfg["upload"]["enabled"] and not force:
+        from pipeline.upload import uploads_today
+        if uploads_today("long") >= int(cfg["upload"].get("daily_limit", 1)):
+            print(f"[long] daily upload limit reached ({uploads_today('long')} long video today) — nothing to do")
+            return None
+    rows = [l.split("\t") for l in done_file.read_text(encoding="utf-8").splitlines()] if done_file.exists() else []
+    tried = {r[0] for r in rows if r[0]}
+    made = {norm_title(r[2]) for r in rows if len(r) >= 3 and r[1] == "made"}
+    a = cfg.get("auto", {})
+    if film:
+        candidates = [(film, True, "chosen")]
+    else:
+        recaps = [l.split("\t") for l in DONE.read_text(encoding="utf-8").splitlines()] if DONE.exists() else []
+        candidates = [(r[0], True, f"recap film: {r[2]}") for r in reversed(recaps)
+                      if len(r) >= 3 and r[1] == "made" and r[0] not in tried and norm_title(r[2]) not in made
+                      and (TRANSCRIPTS / f"{r[0]}.json.gz").exists()]
+        if not candidates:
+            print("[long] no recap film waiting — looking for a public-domain film")
+            skipped = {r[0] for r in recaps if len(r) >= 2 and r[1] == "skipped"}
+            found = discover(tried | skipped, made, tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
+                             a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
+            candidates = [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})")
+                          for r in found]
+    for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
+        print(f"[long] trying {ident} ({label})")
+        try:
+            meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
+                         min_minutes=a.get("min_minutes", 55))
+            if not film and norm_title(meta["title"]) in made:
+                raise SkipFilm(f"already made a long recap of {meta['title']}")
+            info = probe(meta["video_path"])
+            if not info["has_audio"]:
+                raise SkipFilm("silent film (no audio track)")
+            transcript = load_transcript(ident)
+            if transcript is None:
+                model = os.environ.get("WHISPER_MODEL") or cfg["transcribe"]["model"]
+                transcript = transcribe(meta["video_path"], ROOT / "state" / ident / "transcript.json", model,
+                                        cfg["transcribe"]["language"])
+                if len(transcript) < 80:
+                    raise SkipFilm(f"only {len(transcript)} lines of dialogue")
+                save_transcript(ident, transcript)
+            plan = make_long_plan(meta, transcript, info["duration"], cfg)
+        except SkipFilm as e:
+            print(f"[long] skipping {ident}: {e}")
+            with open(done_file, "a", encoding="utf-8") as f:
+                f.write(f"{ident}\tskipped\t{str(e)[:80]}\n")
+            continue
+        out_dir = ROOT / cfg["outdir"]
+        out_dir.mkdir(exist_ok=True)
+        out = out_dir / f"{slug(ident)}-long.mp4"
+        total = assemble(meta["video_path"], info, plan, transcript, out, cfg, ROOT / cfg["workdir"] / ident / "long")
+        ch = chapters(plan)
+        if ch:
+            plan["description"] = f"{plan.get('description', '').strip()}\n\n{ch}"
+        plan["_thumbnail"] = str(thumbnail(meta["video_path"], info, plan, out.with_suffix(".jpg")))
+        write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
+                                              "tags": plan["tags"], "minutes": round(total / 60, 1),
+                                              "source": meta["source_url"]})
+        print(f"[long] done: {out} ({total / 60:.1f} min)\n{ch}")
+        if do_upload and cfg["upload"]["enabled"]:
+            from pipeline.upload import have_credentials, upload
+            interactive = sys.stdin.isatty() and not os.environ.get("CI")
+            if have_credentials() or interactive:
+                upload(out, plan, meta, cfg, force=force, allow_browser=interactive, kind="long")
+            else:
+                print("[upload] skipped: no YouTube token")
+        with open(done_file, "a", encoding="utf-8") as f:
+            f.write(f"{ident}\tmade\t{meta['title']}\n")
+        return out
+    sys.exit("[long] no usable film this run")
+
+
 def next_in_queue():
     done, _ = read_done()
     for line in QUEUE.read_text().splitlines() if QUEUE.exists() else []:
@@ -278,11 +360,13 @@ def main():
     au = sub.add_parser("auto", help="unattended: films.txt first, else discover a public-domain film")
     ed = sub.add_parser("edit", help="scene edit: one scene, music + cuts, no narration")
     ed.add_argument("--film", help="Internet Archive identifier (rights checked by you)")
+    lo = sub.add_parser("long", help="16:9 full-movie recap (~10 min) with chapters and music")
+    lo.add_argument("--film", help="Internet Archive identifier (rights checked by you)")
     pr = sub.add_parser("prepare"); pr.add_argument("query_or_id"); pr.add_argument("--rights-checked", action="store_true")
     pr.add_argument("--config")
     l = sub.add_parser("local"); l.add_argument("video"); l.add_argument("--title", required=True)
     l.add_argument("--year", default="")
-    for p in (m, n, l, au, ed):
+    for p in (m, n, l, au, ed, lo):
         p.add_argument("--upload", action="store_true")
         p.add_argument("--force", action="store_true", help="upload even if today's upload limit is reached")
         p.add_argument("--config")
@@ -307,6 +391,9 @@ def main():
         return
     if a.cmd == "edit":
         edit(cfg, a.upload, a.force, a.film)
+        return
+    if a.cmd == "long":
+        long_video(cfg, a.upload, a.force, a.film)
         return
 
     from pipeline.fetch import SkipFilm, fetch

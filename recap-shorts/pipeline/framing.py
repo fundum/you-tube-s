@@ -1,4 +1,4 @@
-"""9:16 framing: face-aware crop, or the full frame over a blurred background."""
+"""Framing: face-aware 9:16 crop, the full frame over a blurred background, or 16:9 "fit" for long videos."""
 import cv2
 import numpy as np
 
@@ -37,6 +37,8 @@ def face_center_x(video_path, start, end, samples=6):
 
 def choose_mode(info, cfg):
     mode = cfg["video"]["framing"]
+    if cfg["video"]["width"] > cfg["video"]["height"]:     # landscape (long videos): always the whole picture
+        return "fit"
     if mode != "auto":
         return mode
     crop_w = info["height"] * 9 / 16
@@ -47,6 +49,12 @@ def filter_for_clip(info, cfg, mode, cx=0.5, tag="0"):
     """ffmpeg filter chain turning one source clip into W x H vertical video (input label in, output out)."""
     W, H, fps = cfg["video"]["width"], cfg["video"]["height"], cfg["video"]["fps"]
     sharpen = ",unsharp=5:5:0.6" if cfg["video"]["sharpen"] else ""
+    if mode == "fit":           # landscape: whole picture, height-filling, blurred copy behind any side bars
+        return (f"split=2[bg{tag}][fg{tag}];"
+                f"[bg{tag}]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},"
+                f"boxblur=10:2,eq=brightness=-0.18,scale={W}:{H}[bgb{tag}];"
+                f"[fg{tag}]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos{sharpen}[fgs{tag}];"
+                f"[bgb{tag}][fgs{tag}]overlay=(W-w)/2:(H-h)/2,fps={fps},setsar=1,format=yuv420p")
     if mode == "crop":
         cw = int(info["height"] * 9 / 16) // 2 * 2
         x = int(min(max(cx * info["width"] - cw / 2, 0), info["width"] - cw))
