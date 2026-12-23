@@ -33,6 +33,13 @@ def _spread_words(text, duration):
     return out
 
 
+# Studio-style narration polish: cut rumble, a touch of warmth, soften harsh "s" sounds, even out the level,
+# and a faint room so the synthetic voice sits in the mix instead of sounding dry and robotic.
+POLISH = ("highpass=f=75,equalizer=f=180:t=q:w=1.2:g=2,equalizer=f=3200:t=q:w=1.5:g=-1.5,deesser=i=0.45,"
+          "acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2.5,"
+          "aecho=0.9:0.6:28|47:0.10|0.06,alimiter=limit=0.95")
+
+
 def synthesize(text, out_wav, cfg):
     """Writes a 48 kHz stereo WAV; returns (duration, words)."""
     out_wav = Path(out_wav)
@@ -46,7 +53,8 @@ def synthesize(text, out_wav, cfg):
             for attempt in range(4):
                 try:
                     words = asyncio.run(_edge(text, mp3, voice, t["rate"], t["pitch"]))
-                    run(["ffmpeg", "-y", "-i", str(mp3), "-ar", "48000", "-ac", "2", str(out_wav)])
+                    af = ["-af", POLISH] if t.get("polish") else []
+                    run(["ffmpeg", "-y", "-i", str(mp3), *af, "-ar", "48000", "-ac", "2", str(out_wav)])
                     last = None
                     break
                 except Exception as e:
