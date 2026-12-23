@@ -14,8 +14,9 @@ from .common import ROOT, read_json, run, write_json
 from .transcribe import compact, words_in_range
 
 RULES = """You edit viral cinematic movie-scene Shorts (no narration: the film's own dialogue carries it).
-From the transcript, choose ONE gripping scene: tense, shocking, mysterious or darkly funny, and
-understandable without context. Return it as 2-6 cuts in film order, each 3-15 s, together {lo}-{hi} s,
+From the transcript, choose ONE scene. If you know this film, pick its most famous, most quoted or most
+talked-about scene (the one fans clip and share); otherwise the most gripping one: tense, shocking,
+mysterious or darkly funny. It must be understandable without context. Return it as 2-6 cuts in film order, each 3-15 s, together {lo}-{hi} s,
 all inside one stretch of at most 5 minutes so it plays as one scene. Start on a strong line, cut out
 dead air between lines, and end on a punch line or cliffhanger. Never reveal the film's ending.
 Also write:
