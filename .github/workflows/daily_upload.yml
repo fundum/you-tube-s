@@ -15,8 +15,8 @@ on:
       short:
         description: "Which Short to make"
         type: choice
-        options: [edit, recap, facts]
-        default: edit
+        options: [auto, edit, recap, facts]
+        default: auto   # auto = scene edit before 2 PM IST, recap after (outside cron calls send no inputs)
       film:
         description: "Recap or edit: Internet Archive identifier (blank = automatic pick)"
         required: false
@@ -93,8 +93,8 @@ jobs:
           if-no-files-found: ignore
 
   recap:
-    name: Film Short (${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'scene edit' || 'recap') || inputs.short }})
-    if: github.event_name == 'schedule' || inputs.short == 'recap' || inputs.short == 'edit'
+    name: Film Short
+    if: github.event_name == 'schedule' || inputs.short != 'facts'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     defaults:
@@ -109,6 +109,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: main   # latest records, not the commit the run was queued at (stops repeat uploads)
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -153,10 +155,14 @@ jobs:
 
       - name: Make and upload the Short
         env:
-          KIND: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'edit' || 'recap') || inputs.short }}
+          KIND: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'edit' || 'recap') || inputs.short || 'auto' }}
           FILM: ${{ inputs.film }}
           FORCE: ${{ inputs.force && '--force' || '' }}
         run: |
+          if [ "$KIND" = "auto" ]; then           # by India time: morning = scene edit, evening = recap
+            if [ "$(date +%H)" -lt 14 ]; then KIND=edit; else KIND=recap; fi
+          fi
+          echo "Making a $KIND Short"
           if [ "$KIND" = "edit" ]; then
             python run.py edit --upload $FORCE ${FILM:+--film "$FILM"}
           elif [ -n "$FILM" ]; then
