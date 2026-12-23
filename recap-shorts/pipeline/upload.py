@@ -27,7 +27,7 @@ from .common import ROOT, read_json, run, write_json
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 CLIENT_SECRET_FILE = ROOT / "client_secret.json"
 TOKEN_FILE = ROOT / "token.json"
-UPLOAD_LOG = ROOT / "uploads.json"
+UPLOAD_LOG = Path(os.environ.get("RECAP_RECORDS") or ROOT) / "uploads.json"   # RECAP_RECORDS: another repo's folder
 
 
 def have_credentials():
@@ -118,7 +118,9 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
         return None
 
     yt = build("youtube", "v3", credentials=_credentials(allow_browser), cache_discovery=False)
-    title = plan["title"] if "#shorts" in plan["title"].lower() else f"{plan['title'][:88]} #Shorts"
+    title = plan["title"]
+    if kind != "long" and "#shorts" not in title.lower():
+        title = f"{title[:88]} #Shorts"
     title = title.replace("<", "").replace(">", "")[:100]          # YouTube rejects < and >
     desc = plan.get("description", "")
     credit = f"Source: {meta['title']} ({meta.get('year', '')}), {meta['rights'].replace('-', ' ')}, {meta['source_url']}"
@@ -165,7 +167,7 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
 
     if up.get("thumbnail", True):
         try:
-            thumb = _thumbnail(video_path, plan)
+            thumb = Path(plan["_thumbnail"]) if plan.get("_thumbnail") else _thumbnail(video_path, plan)
             yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
             print("[upload] custom thumbnail set")
         except Exception as e:

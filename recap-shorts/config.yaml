@@ -89,3 +89,10 @@ edit:                          # "python run.py edit": one scene, music + cuts, 
   music_slowdown: 0.88         # slowed + reverb; 1 = off
   music_reverb: true
   music_lufs: -27              # music level before mixing under the dialogue
+
+long:                          # "python run.py long": 16:9 full-movie recap; these keys override the ones above
+  video: {width: 1920, height: 1080, framing: fit}
+  captions: {enabled: false}   # long-form recaps run without burned-in captions (YouTube auto-captions instead)
+  plan: {target_seconds: 600, max_tokens: 12000}   # ~10 minutes
+  audio: {duck_original: 0.10, music_lufs: -32}
+  upload: {daily_limit: 1, category_id: "1"}
