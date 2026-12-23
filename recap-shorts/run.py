@@ -146,8 +146,8 @@ def auto(cfg, do_upload, force):
         found = discover(done_ids, done_titles, tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
                          a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
         candidates = [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})"
-                       + (f", IMDb {r['imdb']['rating']} from {r['imdb']['votes']:,} votes" if r.get("imdb") else ""))
-                      + (", no licence label but on Wikipedia's public-domain list" if r.get("needs_listing") else "")
+                       + (f", IMDb {r['imdb']['rating']} from {r['imdb']['votes']:,} votes" if r.get("imdb") else "")
+                       + (", no licence label but on Wikipedia's public-domain list" if r.get("needs_listing") else ""))
                       for r in found]
     if not candidates:
         sys.exit("[auto] no usable film found")
@@ -167,23 +167,33 @@ def auto(cfg, do_upload, force):
 
 
 def read_edits():
-    return {l.split("\t")[0] for l in EDITS.read_text(encoding="utf-8").splitlines() if l.strip()} \
-        if EDITS.exists() else set()
+    """(identifiers tried, normalised titles already edited) from edits_done.txt."""
+    from pipeline.fetch import norm_title
+    ids, titles = set(), set()
+    for line in EDITS.read_text(encoding="utf-8").splitlines() if EDITS.exists() else []:
+        p = line.split("\t")
+        if p[0].strip():
+            ids.add(p[0].strip())
+        if len(p) >= 3 and p[1] == "made":
+            titles.add(norm_title(p[2]))
+    return ids, titles
 
 
 def edit_candidates(cfg):
     """Recap films (newest first) whose transcript is saved and that have no scene edit yet, then new films."""
-    done = read_edits()
+    from pipeline.fetch import norm_title
+    done, edited = read_edits()
     made = [l.split("\t") for l in DONE.read_text(encoding="utf-8").splitlines()] if DONE.exists() else []
-    out = [(p[0], True, f"recap film: {p[2] if len(p) > 2 else ''}") for p in reversed(made)
-           if len(p) >= 2 and p[1] == "made" and p[0] not in done and (TRANSCRIPTS / f"{p[0]}.json.gz").exists()]
+    out = [(p[0], True, f"recap film: {p[2]}") for p in reversed(made)
+           if len(p) >= 3 and p[1] == "made" and p[0] not in done and norm_title(p[2]) not in edited
+           and (TRANSCRIPTS / f"{p[0]}.json.gz").exists()]
     if out:
         return out
     from pipeline.fetch import discover
     a = cfg.get("auto", {})
     print("[edit] no recap film waiting — looking for a public-domain film")
     skipped = {p[0] for p in made if len(p) >= 2 and p[1] == "skipped"}
-    found = discover(done | skipped, set(), tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
+    found = discover(done | skipped, edited, tuple(a.get("years", (1930, 1975))), a.get("color", "any"),
                      a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
     return [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})")
             for r in found]
@@ -200,12 +210,15 @@ def edit(cfg, do_upload, force, film=None):
             print(f"[edit] daily upload limit reached ({uploads_today('edit')} edit today) — nothing to do")
             return None
     a = cfg.get("auto", {})
+    from pipeline.fetch import norm_title
     candidates = [(film, True, "chosen")] if film else edit_candidates(cfg)
     for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
         print(f"[edit] trying {ident} ({label})")
         try:
             meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
                          min_minutes=a.get("min_minutes", 55))
+            if not film and norm_title(meta["title"]) in read_edits()[1]:
+                raise SkipFilm(f"already made a scene edit of {meta['title']}")
             info = probe(meta["video_path"])
             if not info["has_audio"]:
                 raise SkipFilm("silent film (no audio track)")
