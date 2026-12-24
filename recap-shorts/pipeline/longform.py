@@ -10,7 +10,8 @@ from .plan import _extract_json, _gemini_keys, validate
 from .transcribe import compact
 
 SCHEMA = """{
-  "title": "under 70 chars, no hashtags",
+  "title": "curiosity hook | Film Name (Year) Movie Recap",
+  "hook": "ON-SCREEN TITLE, 4-8 WORDS, one or two *key* words in asterisks",
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["10-15 tags"],
   "thumbnail_text": "2-4 PUNCHY WORDS",
@@ -42,7 +43,11 @@ Structure, in this order:
    classic movie recaps.
 Mark the first segment of each part of the story with "chapter": "short chapter name" (6-9 chapters,
 the first one "Intro"). Also write:
-- "title": under 70 chars, no hashtags, curiosity-driven (e.g. "... | Movie Recap", "... Explained")
+- "title": under 90 chars, no hashtags, in the form "<curiosity hook> | <Film> (<Year>) Movie Recap",
+  where the hook is a twist, a stake or a question that makes people click, never a plot summary
+  (e.g. "7 Strangers Trapped With the Dead | Night of the Living Dead (1968) Movie Recap")
+- "hook": the big title shown on screen over the opening: 4-8 words in capitals that create curiosity
+  (e.g. "THE DEAD WILL NOT *STAY DEAD*"); wrap the 1-2 most dramatic words in *asterisks*
 - "description", "tags"
 - "thumbnail_text": 2-4 punchy words in capitals that make people click (no film title)
 - "thumbnail_time": seconds of a striking close-up or dramatic moment for the thumbnail

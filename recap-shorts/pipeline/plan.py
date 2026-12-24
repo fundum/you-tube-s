@@ -18,6 +18,7 @@ from .transcribe import compact
 
 SCHEMA = """{
   "title": "YouTube title, under 70 chars, ends with #Shorts",
+  "hook": "ON-SCREEN TITLE, 4-8 WORDS, one or two *key* words in asterisks",
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["5-10 tags"],
   "segments": [
@@ -40,6 +41,11 @@ Format, in this order:
    resolution, so viewers comment and look the film up. Do not reveal the ending.
 Total length about {target} s (narration speaks ~2.6 words per second).
 Write original narration in your own words; do not copy long lines from the film into narration.
+"hook" is the big title shown on screen for the whole Short: 4-8 words in capitals that create curiosity
+or tension without spoiling (e.g. "SHE MARRIED A *MURDERER*", "THE DEAD WILL NOT *STAY DEAD*"); wrap the
+one or two most dramatic words in *asterisks* so they light up in an accent colour.
+"title" must make people curious, not summarise the plot: a hook phrase, a twist, a question or a stake
+(e.g. "He Painted Her Portrait. Then He Killed Her #Shorts"). Never just the film's name.
 Every timestamp must exist in the transcript range (0 to {duration:.0f} s).
 Return ONLY JSON matching this shape:
 {schema}"""
@@ -80,6 +86,7 @@ def validate(plan, duration):
         if s["mode"] == "original_audio" and s["end"] - s["start"] > 25:
             s["end"] = s["start"] + 25
     plan.setdefault("title", "Movie recap #Shorts")
+    plan.setdefault("hook", "")
     plan.setdefault("description", "")
     plan.setdefault("tags", [])
     return plan
