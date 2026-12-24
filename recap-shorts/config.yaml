@@ -95,5 +95,12 @@ long:                          # "python run.py long": 16:9 full-movie recap; th
   captions: {enabled: false}   # long-form recaps run without burned-in captions (YouTube auto-captions instead)
   plan: {target_seconds: 600, max_tokens: 12000}   # ~10 minutes
   audio: {duck_original: 0.10, music_lufs: -32}
-  tts: {rate: "+2%", polish: true}   # calmer pace for 10 minutes + studio voice polish (EQ, de-ess, compression)
+  tts: {rate: "+2%", polish: true}
+  title_banner: {y: 70, width: 0.80, max_size: 96, seconds: 6}   # big title over the opening 6 s, then fades   # calmer pace for 10 minutes + studio voice polish (EQ, de-ess, compression)
   upload: {daily_limit: 1, category_id: "1"}
+
+title_banner:                  # coloured title box on screen (text = the plan's "hook"; colours change per video)
+  enabled: true
+  y: 190                       # top of the box, in pixels (clear of the phone's top bar)
+  width: 0.92                  # box width as a share of the frame width
+  max_size: 84

@@ -95,25 +95,56 @@ def _caption_y(info, cfg, mode):
     return int((H - pic_h) / 2 + pic_h * 0.80)
 
 
-def _render_original(film, info, seg, transcript, out, cfg, mode, tmp):
+def _make_banner(plan, cfg, tmpdir, key):
+    """(png, y) of the on-screen title banner for this video, or None (title_banner.enabled: false)."""
+    b = cfg.get("title_banner", {})
+    if not b.get("enabled", True):
+        return None
+    import re
+    text = (plan.get("hook") or re.sub(r"#\w+", "", plan.get("title", ""))).strip()
+    if not text:
+        return None
+    from .banner import palette_for, title_banner
+    W = cfg["video"]["width"]
+    png, _ = title_banner(text, Path(tmpdir) / "title_banner.png", W, palette_for(key),
+                          box_w=int(W * b.get("width", 0.92)), max_size=b.get("max_size", 88))
+    return png, int(b.get("y", 190))
+
+
+def _banner_graph(inputs, banner, d, until=None):
+    """Append the banner input; return the filter turning [vs] into [vout] (only the first `until` s if set)."""
+    if not banner or (until is not None and until <= 0.3):
+        return "[vs]null[vout];"
+    png, y = banner
+    show = min(d, until) if until is not None else d
+    bi = inputs.count("-i")
+    inputs += ["-loop", "1", "-t", f"{show:.3f}", "-i", str(png)]
+    fade = (f",fade=t=in:st=0:d=0.4:alpha=1,fade=t=out:st={max(0.0, show - 0.6):.3f}:d=0.6:alpha=1"
+            if until is not None else "")
+    return f"[{bi}:v]format=rgba{fade}[bn];[vs][bn]overlay=0:{y}:eof_action=pass[vout];"
+
+
+def _render_original(film, info, seg, transcript, out, cfg, mode, tmp, banner=None, until=None):
     s, e = seg["start"], seg["end"]
     d = e - s
     cx = face_center_x(film, s, e) if mode == "crop" else 0.5
     ass = write_ass(words_in_range(transcript, s, e), tmp.with_suffix(".ass"), cfg, y=_caption_y(info, cfg, mode))
     vchain = filter_for_clip(info, cfg, mode, cx, "o")
-    graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass, cfg)}[vout];"
+    graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass, cfg)}[vs];"
     inputs = _src(film, s, d)
     if info["has_audio"]:
-        graph += f"[0:a]{AFMT}[aout]"
+        graph += f"[0:a]{AFMT}[aout];"
     else:
         inputs += ["-f", "lavfi", "-t", f"{d:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-        graph += f"[1:a]{AFMT}[aout]"
+        graph += f"[1:a]{AFMT}[aout];"
+    graph += _banner_graph(inputs, banner, d, until)
+    graph = graph.rstrip(";")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
          "-t", f"{d:.3f}", *ENC, str(out)])
     return d
 
 
-def _render_voiceover(film, info, seg, out, cfg, mode, tmp):
+def _render_voiceover(film, info, seg, out, cfg, mode, tmp, banner=None, until=None):
     voice, _, words = seg["_voice"]
     total, ranges = _vo_ranges(seg, info)
     inputs, vparts, aparts = [], [], []
@@ -126,13 +157,15 @@ def _render_voiceover(film, info, seg, out, cfg, mode, tmp):
     k = len(ranges)
     inputs += ["-i", str(voice)]
     ass = write_ass(words, tmp.with_suffix(".ass"), cfg, lowercase=True, y=_caption_y(info, cfg, mode))
-    graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass, cfg)}[vout];"
+    graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass, cfg)}[vs];"
     duck = cfg["audio"]["duck_original"]
     if info["has_audio"] and duck > 0:
         graph += "".join(aparts) + "".join(f"[a{i}]" for i in range(k)) + f"concat=n={k}:v=0:a=1,volume={duck}[bed];"
         graph += f"[{k}:a]{AFMT},apad[vo];[bed][vo]amix=inputs=2:duration=first:normalize=0[aout]"
     else:
         graph += f"[{k}:a]{AFMT},apad,atrim=duration={total:.3f}[aout]"
+    graph += ";" + _banner_graph(inputs, banner, total, until)
+    graph = graph.rstrip(";")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
          "-t", f"{total:.3f}", *ENC, str(out)])
     return total
@@ -159,15 +192,18 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
             wav = tmpdir / f"seg_{i:02d}.voice.wav"
             seg["_voice"] = (wav, *synthesize(seg["text"], wav, cfg))
     _colourize_all(film, info, plan, cfg, tmpdir)
+    banner = _make_banner(plan, cfg, tmpdir, Path(out_path).stem)
+    show_for = cfg.get("title_banner", {}).get("seconds")       # None = the whole video (Shorts)
     parts, total, narration = [], 0.0, []
     for i, seg in enumerate(plan["segments"]):
         out = tmpdir / f"seg_{i:02d}.mp4"
         tmp = tmpdir / f"seg_{i:02d}"
         seg["_t"] = total                             # start time in the finished video (for chapters)
+        until = None if show_for is None else float(show_for) - total
         if seg["mode"] == "original_audio":
-            d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp)
+            d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp, banner, until)
         else:
-            d = _render_voiceover(film, info, seg, out, cfg, mode, tmp)
+            d = _render_voiceover(film, info, seg, out, cfg, mode, tmp, banner, until)
             narration.append((total, total + d))
         total += d
         parts.append(out)
