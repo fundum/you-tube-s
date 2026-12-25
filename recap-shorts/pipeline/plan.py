@@ -119,6 +119,32 @@ def validate(plan, duration, lesson_before_outro=False):
     return add_lesson(plan, duration, before_outro=lesson_before_outro)
 
 
+class TooShort(ValueError):
+    """The plan is valid but well under the target length (kept as a fallback, asked again)."""
+    def __init__(self, msg, plan, seconds):
+        super().__init__(msg)
+        self.plan, self.seconds = plan, seconds
+
+
+def estimate_seconds(plan):
+    """Rough finished length: real-dialogue stretches + narration at ~2.6 words per second."""
+    total = 0.0
+    for s in plan["segments"]:
+        if s["mode"] == "original_audio":
+            total += s["end"] - s["start"]
+        else:
+            total += len(s["text"].split()) / 2.6 + 0.3
+    return total
+
+
+def check_length(plan, target, share=0.6):
+    est = estimate_seconds(plan)
+    if est < target * share:
+        raise TooShort(f"the plan is only about {est:.0f} s long but must be about {target:.0f} s: add more "
+                       f"voiceover segments and make each one fuller, keeping every rule", plan, est)
+    return plan
+
+
 def _gemini_keys():
     keys = [os.environ.get(k, "").strip() for k in ("GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY")]
     keys = list(dict.fromkeys(k for k in keys if k))
@@ -148,7 +174,9 @@ def _discover_flash(client):
 
 
 def _ask_gemini(prompt, duration, cfg, check=None):
-    check = check or (lambda plan: validate(plan, duration))
+    target = float(cfg["plan"].get("target_seconds", 90))
+    check = check or (lambda plan: check_length(validate(plan, duration), target))
+    fallback = None                                   # the longest too-short plan, used if nothing better comes
     from google import genai
     from google.genai import types
 
@@ -170,6 +198,13 @@ def _ask_gemini(prompt, duration, cfg, check=None):
                         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8,
                                                            max_output_tokens=p.get("max_tokens", 4000) * 2))
                     return check(_extract_json(resp.text or ""))
+                except TooShort as e:
+                    print(f"[plan] {e}")
+                    if fallback is None or e.seconds > fallback.seconds:
+                        fallback = e
+                    if attempt == 2:
+                        break
+                    ask = prompt + f"\n\nYour previous reply was too short: {e}. Return valid JSON only."
                 except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:   # bad JSON: ask again
                     last_err = e
                     ask = prompt + f"\n\nYour previous reply was invalid ({e}). Return valid JSON only."
@@ -186,6 +221,12 @@ def _ask_gemini(prompt, duration, cfg, check=None):
                 if extra:
                     print(f"[plan] trying discovered models: {', '.join(extra)}")
                     models += extra
+            if fallback is not None and fallback.seconds >= target * 0.5:
+                print(f"[plan] using the longest plan so far (~{fallback.seconds:.0f} s)")
+                return fallback.plan
+    if fallback is not None:
+        print(f"[plan] using the longest plan so far (~{fallback.seconds:.0f} s)")
+        return fallback.plan
     raise RuntimeError(f"All Gemini keys/models failed. Last error: {last_err}")
 
 
