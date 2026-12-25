@@ -153,6 +153,9 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
     except Exception as e:                          # links are a bonus, never block an upload
         print(f"[upload] links skipped ({e})")
         links = ""
+    if plan.get("lesson"):
+        lesson = plan["lesson"].strip()
+        desc = f"💡 What we can learn from this movie: {lesson}\n\n{desc}"
     if links:
         desc = f"{links}\n\n{desc}"
     desc = desc.replace("<", "").replace(">", "")[:4900]

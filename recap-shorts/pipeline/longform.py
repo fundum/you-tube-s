@@ -15,6 +15,7 @@ SCHEMA = """{
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["10-15 tags"],
   "thumbnail_text": "2-4 PUNCHY WORDS",
+  "lesson": "the best one-line takeaway from the film, under 18 words",
   "thumbnail_time": 0.0,
   "segments": [
     {"mode": "original_audio", "start": 0.0, "end": 0.0},
@@ -39,9 +40,13 @@ Structure, in this order:
    After every 4-6 voiceovers, add one "original_audio" segment (6-20 s) of a key line of real dialogue
    from that point of the story: 6-10 of them in total.
 4. ENDING: explain exactly how it ends and what it means.
-5. OUTRO: one short voiceover with a one-line verdict, then ask viewers to comment and subscribe for more
+5. WHAT WE CAN LEARN: one or two "voiceover" segments, the first with "chapter": "What We Can Learn",
+   giving 2-3 takeaways from the film: a life lesson, a funny or sarcastic observation, a quotable line
+   (e.g. "Lesson one: if your dream girl only calls when she needs money, she's not your dream girl.").
+   Also put the best one in "lesson".
+6. OUTRO: one short voiceover with a one-line verdict, then ask viewers to comment and subscribe for more
    classic movie recaps.
-Mark the first segment of each part of the story with "chapter": "short chapter name" (6-9 chapters,
+Mark the first segment of each part of the story with "chapter": "short chapter name" (7-10 chapters,
 the first one "Intro"). Also write:
 - "title": under 90 chars, no hashtags, in the form "<curiosity hook> | <Film> (<Year>) Movie Recap",
   where the hook is a twist, a stake or a question that makes people click, never a plot summary
@@ -80,7 +85,7 @@ def records_dir():
 
 
 def check_long(plan, duration, min_voiceovers=15):
-    plan = validate(plan, duration)
+    plan = validate(plan, duration, lesson_before_outro=True)
     n = sum(s["mode"] == "voiceover" for s in plan["segments"])
     if n < min_voiceovers:
         raise ValueError(f"only {n} voiceover segments; the full story needs at least {min_voiceovers}")
