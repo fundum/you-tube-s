@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from .common import ROOT, read_json, run, write_json
-from .plan import _extract_json, _gemini_keys, validate
+from .plan import _extract_json, _gemini_keys, check_length, validate
 from .transcribe import compact
 
 SCHEMA = """{
@@ -111,7 +111,7 @@ def make_long_plan(meta, transcript, duration, cfg):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(prompt, encoding="utf-8")
         raise SystemExit(f"No GEMINI_API_KEY_1. Prompt saved to {p}; save the JSON reply as {path} and run again.")
-    plan = _ask_gemini(prompt, duration, cfg, check=lambda p: check_long(p, duration))
+    plan = _ask_gemini(prompt, duration, cfg, check=lambda p: check_length(check_long(p, duration), target))
     write_json(path, plan)
     return plan
 
