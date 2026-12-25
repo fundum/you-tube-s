@@ -25,6 +25,9 @@ from pathlib import Path
 from .common import ROOT, read_json, run, write_json
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+# A new sign-in also asks for youtube.force-ssl, which posting comments needs. Saved tokens are used
+# with the scopes they were granted, so an older upload-only token keeps working (just no comments).
+AUTH_SCOPES = SCOPES + ["https://www.googleapis.com/auth/youtube.force-ssl"]
 CLIENT_SECRET_FILE = ROOT / "client_secret.json"
 TOKEN_FILE = ROOT / "token.json"
 UPLOAD_LOG = Path(os.environ.get("RECAP_RECORDS") or ROOT) / "uploads.json"   # RECAP_RECORDS: another repo's folder
@@ -42,7 +45,7 @@ def _credentials(allow_browser=False):
     token_env = os.environ.get("YOUTUBE_TOKEN_JSON", "").strip()
     if token_env:                                   # cloud: never touch the disk
         try:
-            creds = Credentials.from_authorized_user_info(json.loads(token_env), SCOPES)
+            creds = Credentials.from_authorized_user_info(json.loads(token_env))
         except Exception as e:
             raise RuntimeError(f"YOUTUBE_TOKEN_JSON is not valid token.json content: {e}") from e
         if not creds.valid:
@@ -54,7 +57,7 @@ def _credentials(allow_browser=False):
 
     creds = None
     if TOKEN_FILE.exists():
-        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE))
     elif all(os.environ.get(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")):
         creds = Credentials(None, refresh_token=os.environ["YT_REFRESH_TOKEN"],
                             client_id=os.environ["YT_CLIENT_ID"], client_secret=os.environ["YT_CLIENT_SECRET"],
@@ -73,7 +76,7 @@ def _credentials(allow_browser=False):
         from google_auth_oauthlib.flow import InstalledAppFlow
 
         print("[upload] opening browser for one-time YouTube authorization...")
-        flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET_FILE), SCOPES)
+        flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET_FILE), AUTH_SCOPES)
         creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
     if not os.environ.get("YT_REFRESH_TOKEN") or TOKEN_FILE.exists():
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
@@ -104,6 +107,20 @@ def _thumbnail(video_path, plan):
     t = max(1.0, (first["end"] - first["start"]) * 0.8) if first["mode"] == "original_audio" else 2.0
     run(["ffmpeg", "-y", "-ss", f"{t:.2f}", "-i", str(video_path), "-frames:v", "1", "-q:v", "3", str(out)])
     return out
+
+
+def _comment(yt, video_id, text, cfg):
+    """Comment on the new video (best effort: needs a token with youtube.force-ssl)."""
+    try:
+        yt.commentThreads().insert(part="snippet", body={"snippet": {
+            "channelId": (cfg.get("links") or {}).get("channel_id", ""), "videoId": video_id,
+            "topLevelComment": {"snippet": {"textOriginal": text[:9000]}}}}).execute()
+        print("[upload] comment posted")
+    except Exception as e:
+        hint = (" The YouTube token only allows uploads: run  python -m pipeline.upload auth  once and "
+                "update the YOUTUBE_TOKEN_JSON secret to enable comments.") if "insufficient" in str(e).lower() \
+            or "403" in str(e) else ""
+        print(f"[upload] comment not posted ({str(e)[:160]}).{hint}")
 
 
 def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="recap"):
@@ -174,6 +191,8 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
     vid = resp["id"]
     print(f"[upload] {'https://youtu.be/' if kind == 'long' else 'https://youtube.com/shorts/'}{vid} ({up['privacy']})")
     _record(vid, title, meta["identifier"], kind)
+    if links:
+        _comment(yt, vid, links, cfg)
 
     if up.get("thumbnail", True):
         try:

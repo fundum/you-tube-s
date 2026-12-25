@@ -67,21 +67,34 @@ def recap_short_for(identifier, upload_log):
     return None
 
 
+def _film(meta):
+    year = str(meta.get("year") or "").strip()[:4]
+    return f"{meta['title']} ({year})" if year.isdigit() else meta["title"]
+
+
 def promo(kind, meta, cfg, upload_log):
-    """Lines to put at the top of a Short's description ('' when there is nothing to link)."""
+    """Text naming the film and pointing to the full movie recap on the channel, with links.
+
+    Goes at the top of a Short's description and into a comment on it ('' when there is nothing to say).
+    """
     lk = cfg.get("links") or {}
     if not lk.get("enabled", True) or kind == "long" or not lk.get("channel_id"):
         return ""
+    film = _film(meta)
     feed = channel_feed(lk["channel_id"])
+    same = long_for(meta["title"], feed)
+    latest = next((v for v in feed if not v["short"]), None)
     lines = []
+    if same:
+        lines.append(f"🍿 Check out the full movie recap of {film} on our channel!")
+        lines.append(f"👉 {same['title']}: https://youtu.be/{same['id']}")
+    elif latest:
+        lines.append(f"🍿 This is {film}. Check out the full movie recaps on our channel!")
+        lines.append(f"👉 Latest: {latest['title']}: https://youtu.be/{latest['id']}")
+    else:
+        lines.append(f"🍿 This is {film}. Check out the full movie recaps on our channel!")
     if kind == "edit":
         rid = recap_short_for(meta["identifier"], upload_log)
         if rid:
-            lines.append(f"🎬 The whole story in 60 seconds: https://youtube.com/shorts/{rid}")
-    same = long_for(meta["title"], feed)
-    latest = next((v for v in feed if not v["short"]), None)
-    if same:
-        lines.append(f"🍿 Full movie recap of {meta['title']}: https://youtu.be/{same['id']}")
-    elif latest:
-        lines.append(f"🍿 Watch our latest full movie recap: https://youtu.be/{latest['id']}")
+            lines.append(f"🎬 {film} explained in 60 seconds: https://youtube.com/shorts/{rid}")
     return "\n".join(lines)
