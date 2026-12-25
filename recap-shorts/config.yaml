@@ -99,6 +99,10 @@ long:                          # "python run.py long": 16:9 full-movie recap; th
   title_banner: {y: 70, width: 0.80, max_size: 96, seconds: 6}   # big title over the opening 6 s, then fades   # calmer pace for 10 minutes + studio voice polish (EQ, de-ess, compression)
   upload: {daily_limit: 1, category_id: "1"}
 
+links:                         # links at the top of Short descriptions (edit -> recap Short + full recap, recap -> full recap)
+  enabled: true
+  channel_id: UC9Q9WCZcZCLQTqlehf0kWvw   # public channel id, used to read the channel's video feed
+
 title_banner:                  # coloured title box on screen (text = the plan's "hook"; colours change per video)
   enabled: true
   y: 190                       # top of the box, in pixels (clear of the phone's top bar)

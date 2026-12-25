@@ -93,7 +93,7 @@ def uploads_today(kind="recap"):
 def _record(video_id, title, identifier, kind="recap"):
     log = read_json(UPLOAD_LOG) if UPLOAD_LOG.exists() else []
     log.append({"date": _today(), "time": dt.datetime.now().strftime("%H:%M"), "id": video_id, "kind": kind,
-                "title": title, "film": identifier, "url": f"https://youtube.com/shorts/{video_id}"})
+                "title": title, "film": identifier, "url": (f"https://youtu.be/{video_id}" if kind == "long" else f"https://youtube.com/shorts/{video_id}")})
     write_json(UPLOAD_LOG, log)
 
 
@@ -128,6 +128,16 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
         desc = f"{desc}\n\n{credit}".strip()
     if plan.get("music_credit") and plan["music_credit"] not in desc:
         desc = f"{desc}\n\n{plan['music_credit']}"
+    try:
+        from .links import promo
+        links = promo(kind, meta, cfg, UPLOAD_LOG)
+        if links:
+            print(f"[upload] description links:\n{links}")
+    except Exception as e:                          # links are a bonus, never block an upload
+        print(f"[upload] links skipped ({e})")
+        links = ""
+    if links:
+        desc = f"{links}\n\n{desc}"
     desc = desc.replace("<", "").replace(">", "")[:4900]
     tags = [t.replace("<", "").replace(">", "") for t in plan.get("tags", [])][:15]
     body = {
@@ -162,7 +172,7 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
             raise
 
     vid = resp["id"]
-    print(f"[upload] https://youtube.com/shorts/{vid} ({up['privacy']})")
+    print(f"[upload] {'https://youtu.be/' if kind == 'long' else 'https://youtube.com/shorts/'}{vid} ({up['privacy']})")
     _record(vid, title, meta["identifier"], kind)
 
     if up.get("thumbnail", True):
