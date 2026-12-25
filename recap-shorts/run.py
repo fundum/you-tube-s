@@ -36,6 +36,16 @@ def save_transcript(ident, transcript):
         json.dump(transcript, f, separators=(",", ":"))
 
 
+
+def add_thumbnail(film, info, plan, out, kind):
+    """Designed thumbnail for the upload (falls back to a plain frame if anything goes wrong)."""
+    try:
+        from pipeline.thumbs import make_thumbnail
+        plan["_thumbnail"] = str(make_thumbnail(film, info["duration"], plan, out.with_suffix(".jpg"), kind, out.stem))
+        print(f"[thumb] {plan['_thumbnail']}")
+    except Exception as e:
+        print(f"[thumb] designed thumbnail failed ({e}); using a plain frame")
+
 def load_transcript(ident):
     import gzip
     import json
@@ -72,6 +82,7 @@ def build(meta, cfg, do_upload=False, force=False, strict=False):
     out_dir.mkdir(exist_ok=True)
     out = out_dir / f"{slug(meta['identifier'])}.mp4"
     assemble(film, info, plan, transcript, out, cfg, work)
+    add_thumbnail(film, info, plan, out, "recap")
     write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
                                           "tags": plan["tags"], "source": meta["source_url"]})
     if do_upload:
@@ -242,6 +253,7 @@ def edit(cfg, do_upload, force, film=None):
         out = out_dir / f"{slug(ident)}-edit.mp4"
         work = ROOT / cfg["workdir"] / ident
         render_edit(meta["video_path"], info, plan, transcript, out, cfg, work)
+        add_thumbnail(meta["video_path"], info, plan, out, "edit")
         write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
                                               "tags": plan["tags"], "hook": plan["hook"], "clips": plan["clips"],
                                               "source": meta["source_url"]})
@@ -321,7 +333,9 @@ def long_video(cfg, do_upload, force, film=None):
         ch = chapters(plan)
         if ch:
             plan["description"] = f"{plan.get('description', '').strip()}\n\n{ch}"
-        plan["_thumbnail"] = str(thumbnail(meta["video_path"], info, plan, out.with_suffix(".jpg")))
+        add_thumbnail(meta["video_path"], info, plan, out, "long")
+        if not plan.get("_thumbnail"):
+            plan["_thumbnail"] = str(thumbnail(meta["video_path"], info, plan, out.with_suffix(".jpg")))
         write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
                                               "tags": plan["tags"], "minutes": round(total / 60, 1),
                                               "source": meta["source_url"]})
