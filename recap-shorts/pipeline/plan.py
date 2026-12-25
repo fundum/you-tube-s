@@ -21,10 +21,12 @@ SCHEMA = """{
   "hook": "ON-SCREEN TITLE, 4-8 WORDS, one or two *key* words in asterisks",
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["5-10 tags"],
+  "lesson": "one-line takeaway from the film, under 18 words",
   "segments": [
     {"mode": "original_audio", "start": 0.0, "end": 0.0},
     {"mode": "voiceover", "text": "one or two short sentences", "clips": [[start, end], [start, end]]},
-    {"mode": "original_audio", "start": 0.0, "end": 0.0}
+    {"mode": "original_audio", "start": 0.0, "end": 0.0},
+    {"mode": "voiceover", "text": "the lesson, spoken", "clips": [[start, end]]}
   ]
 }"""
 
@@ -39,6 +41,10 @@ Format, in this order:
    Clips must move forward through the film mostly in order and never repeat.
 3. CLIFFHANGER — one "original_audio" segment of 6-15 s near the climax that stops before the
    resolution, so viewers comment and look the film up. Do not reveal the ending.
+4. LESSON — one last short "voiceover" segment that says the "lesson": what we can learn from this film.
+   It can be a life lesson, a funny or sarcastic observation, or a quotable line, in under 18 words,
+   without spoiling the ending, e.g. "Lesson of the day: if a stranger offers you a ride at midnight,
+   walk." or "Moral of the story: never marry a man who keeps his late wife's portrait." Give it 1 clip.
 Total length about {target} s (narration speaks ~2.6 words per second).
 Write original narration in your own words; do not copy long lines from the film into narration.
 "hook" is the big title shown on screen for the whole Short: 4-8 words in capitals that create curiosity
@@ -64,7 +70,28 @@ def _extract_json(text):
     return json.loads(m.group(0))
 
 
-def validate(plan, duration):
+def _says(text, lesson):
+    norm = lambda t: re.sub(r"[^a-z0-9 ]", "", t.lower())
+    return norm(lesson)[:40] in norm(text)
+
+
+def add_lesson(plan, duration, before_outro=False):
+    """Make sure the narrator speaks plan["lesson"]; if the model forgot, add a segment for it."""
+    lesson = str(plan.get("lesson") or "").strip()
+    plan["lesson"] = lesson
+    segs = plan["segments"]
+    if not lesson or any(s["mode"] == "voiceover" and _says(s["text"], lesson) for s in segs):
+        return plan
+    spoken = lesson if re.match(r"(?i)(lesson|moral|takeaway)", lesson) else f"Lesson of the day: {lesson}"
+    ref = segs[-1]
+    a = ref["end"] - 3 if ref["mode"] == "original_audio" else ref["clips"][-1][0]
+    seg = {"mode": "voiceover", "text": spoken, "clips": [[max(0.0, a), min(duration, a + 3)]]}
+    vo = [i for i, s in enumerate(segs) if s["mode"] == "voiceover"]
+    segs.insert(vo[-1] if before_outro and vo else len(segs), seg)
+    return plan
+
+
+def validate(plan, duration, lesson_before_outro=False):
     segs = plan.get("segments") or []
     if not segs:
         raise ValueError("Plan has no segments")
@@ -89,7 +116,7 @@ def validate(plan, duration):
     plan.setdefault("hook", "")
     plan.setdefault("description", "")
     plan.setdefault("tags", [])
-    return plan
+    return add_lesson(plan, duration, before_outro=lesson_before_outro)
 
 
 def _gemini_keys():
