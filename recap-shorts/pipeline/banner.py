@@ -40,14 +40,21 @@ def _tokens(text):
     return out
 
 
-def label_tag(text, out, canvas_w, palette, size=58):
-    """Transparent PNG canvas_w wide holding one small centred tag, e.g. "MISTAKE 2"; returns (path, height)."""
+def label_tag(text, out, canvas_w, palette, size=58, left=None):
+    """Transparent PNG canvas_w wide holding one small tag, e.g. "MISTAKE 2"; returns (path, height).
+    Centred, or starting `left` pixels from the left edge."""
     from PIL import Image, ImageDraw, ImageFont
     f = ImageFont.truetype(str(ROOT / "fonts" / "Montserrat-Black.ttf"), size)
     w = ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength(text, font=f)
     box_w = min(canvas_w - 40, int(w + size * 1.2))
-    return title_banner(text, out, canvas_w, (palette[0], palette[1], palette[1]), box_w=box_w, max_size=size,
-                        max_lines=1, pad=int(size * 0.4))
+    path, h = title_banner(text, out, canvas_w, (palette[0], palette[1], palette[1]), box_w=box_w, max_size=size,
+                           max_lines=1, pad=int(size * 0.4))
+    if left is not None:
+        with Image.open(path) as im:
+            tag, moved = im.crop(((canvas_w - box_w) // 2, 0, canvas_w, h)), Image.new("RGBA", (canvas_w, h), (0, 0, 0, 0))
+        moved.paste(tag, (left, 0))
+        moved.save(path)
+    return path, h
 
 
 def title_banner(text, out, canvas_w, palette, box_w=None, max_size=88, max_lines=2, pad=30, style="box"):

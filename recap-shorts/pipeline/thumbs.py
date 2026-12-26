@@ -97,12 +97,14 @@ def _score(path):
 
 
 def frames(film, times, folder):
+    import cv2
     out = []
     for i, t in enumerate(times):
         p = Path(folder) / f"cand{i:02d}.png"
         try:
             run(["ffmpeg", "-y", "-ss", f"{t:.2f}", "-i", str(film), "-frames:v", "1", str(p)])
             if p.exists():
+                cv2.imwrite(str(p), _trim(cv2.imread(str(p))))
                 out.append(p)
         except Exception:
             continue
@@ -127,12 +129,59 @@ def choose(cands, story, hook, cfg):
     return best, face, s >= 2.0
 
 
+class _PixelShuffle:
+    """The network's last step, 16 channels -> a 4x bigger picture. OpenCV's own version cannot be built from this model
+    ("blocksize is required"), so it is supplied here."""
+    def __init__(self, params, blobs):
+        pass
+
+    def getMemoryShapes(self, inputs):
+        n, c, h, w = inputs[0]
+        r = int(round(c ** 0.5))
+        return [[n, 1, h * r, w * r]]
+
+    def forward(self, inputs):
+        n, c, h, w = inputs[0].shape
+        r = int(round(c ** 0.5))
+        return [inputs[0].reshape(n, r, r, h, w).transpose(0, 3, 1, 4, 2).reshape(n, 1, h * r, w * r)]
+
+
+def _upscale(y):
+    """A grey picture (uint8), 4x bigger, by FSRCNN."""
+    import cv2
+    import numpy as np
+    cv2.dnn_registerLayer("DepthToSpace", _PixelShuffle)
+    try:
+        net = cv2.dnn.readNetFromTensorflow(str(ROOT / "models" / "FSRCNN_x4.pb"))
+        net.setInput(cv2.dnn.blobFromImage(y, 1 / 255.0))
+        big = net.forward().reshape(y.shape[0] * 4, y.shape[1] * 4)
+    finally:
+        cv2.dnn_unregisterLayer("DepthToSpace")
+    return (np.clip(big, 0, 1) * 255).astype("uint8")
+
+
+def _trim(img):
+    """Without the film's own black borders (old films are often scanned with them)."""
+    import cv2
+    grey = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    h, w = grey.shape
+
+    def edge(lines, limit):                           # how many lines from this side are black
+        n = 0
+        while n < limit and lines[n] < 14:
+            n += 1
+        return n + 3 if n else 0
+    rows, cols = grey.max(axis=1) * 0.5 + grey.mean(axis=1) * 0.5, grey.max(axis=0) * 0.5 + grey.mean(axis=0) * 0.5
+    a, b = edge(rows, h // 7), edge(rows[::-1], h // 7)
+    c, d = edge(cols, w // 7), edge(cols[::-1], w // 7)
+    return img[a:h - b, c:w - d].copy()
+
+
 def hd(path, target):
     """The frame cleaned up and, when it is small, upscaled 4x with a small neural net (FSRCNN)."""
     from PIL import Image
     try:
         import cv2
-        import numpy as np
         img = cv2.imread(str(path), cv2.IMREAD_COLOR)
         h, w = img.shape[:2]
         need = max(target[0] / w, target[1] / h) * 1.6                # room to zoom in on the subject
@@ -141,10 +190,8 @@ def hd(path, target):
             if max(w, h) > 1000:
                 k = 1000 / max(w, h)
                 img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-            net = cv2.dnn.readNetFromTensorflow(str(ROOT / "models" / "FSRCNN_x4.pb"))
             y, cr, cb = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb))
-            net.setInput(cv2.dnn.blobFromImage(y, 1 / 255.0))
-            big = (np.clip(net.forward().reshape(y.shape[0] * 4, y.shape[1] * 4), 0, 1) * 255).astype("uint8")
+            big = _upscale(y)
             size = (big.shape[1], big.shape[0])
             img = cv2.cvtColor(cv2.merge([big] + [cv2.resize(c, size, interpolation=cv2.INTER_CUBIC) for c in (cr, cb)]),
                                cv2.COLOR_YCrCb2BGR)
@@ -258,10 +305,11 @@ def _tag(d, text, W, H, size):
     d.text((x1 - w + pad - bx[0], y0 + pad - bx[1]), text, font=font, fill=BADGE)
 
 
-def _crop_to(img, size, focus, target, span):
+def _crop_to(img, size, focus, target, span, room=False):
     """Crop and scale to `size` with the focus box centred at `target` (fractions), zooming in at most 2x so it spans
-    about `span` of the width. Returns the image and the box in output pixels (or None)."""
-    from PIL import Image
+    about `span` of the width. Returns the image and the box in output pixels (or None).
+    room: the words need the space beside the subject, so the target counts more than filling the canvas."""
+    from PIL import Image, ImageDraw, ImageFilter
     W, H = size
     w, h = img.size
     k = max(W / w, H / h)
@@ -273,7 +321,22 @@ def _crop_to(img, size, focus, target, span):
     sw, sh = max(W, round(w * k)), max(H, round(h * k))
     left = int(min(max(cx - target[0] * W, 0), sw - W))
     top = int(min(max(cy - target[1] * H, 0), sh - H))
-    out = img.resize((sw, sh), Image.LANCZOS).crop((left, top, left + W, top + H))
+    big = img.resize((sw, sh), Image.LANCZOS)
+    if room and focus:                                # the subject sits too far left / too high: push the picture over
+        left, top = min(left, int(cx - (target[0] - 0.04) * W)), min(top, int(cy - (target[1] - 0.04) * H))
+    out = big.crop((max(0, left), max(0, top), left + W, top + H))
+    if left < 0 or top < 0:                           # the gap is filled with a dark blur of the picture itself
+        back = big.resize((W, H)).filter(ImageFilter.GaussianBlur(min(W, H) // 12)).point(lambda v: int(v * 0.35))
+        soft = Image.new("L", out.size, 255)
+        sd, f = ImageDraw.Draw(soft), int(min(W, H) * 0.16)
+        for i in range(f):
+            v = int(255 * i / f)
+            if left < 0:
+                sd.line([(i, i if top < 0 else 0), (i, out.height)], fill=v)
+            if top < 0:
+                sd.line([(i if left < 0 else 0, i), (out.width, i)], fill=v)
+        back.paste(out, (max(0, -left), max(0, -top)), soft)
+        out = back
     box = (focus[0] * sw - left, focus[1] * sh - top, focus[2] * sw - left, focus[3] * sh - top) if focus else None
     return out, box
 
@@ -302,7 +365,7 @@ def _ring(d, box, W, H, width):
     """Red ring around the box (black edge for contrast): centre x, centre y, radius."""
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    r = min(max(x1 - x0, y1 - y0) / 2 * 1.25 + width, min(W, H) * 0.42)
+    r = min(max(x1 - x0, y1 - y0) / 2 * 1.25 + width, min(W, H) * (0.40 if W > H else 0.36))
     for extra, colour in ((width // 2 + 3, "black"), (0, RED)):
         e = extra / 2
         d.ellipse([cx - r - e, cy - r - e, cx + r + e, cy + r + e], outline=colour, width=width + extra)
@@ -382,7 +445,7 @@ def draw_photo(src, focus, circle, t, size):
     W, H = size
     face = t["style"] == "face"
     if W > H:
-        img, box = _crop_to(src, size, focus, (0.70, 0.48) if face else (0.72, 0.52), 0.42 if face else 0.26)
+        img, box = _crop_to(src, size, focus, (0.75, 0.50) if face else (0.76, 0.52), 0.34 if face else 0.26, room=True)
         img = _left_fade(_punch(img))
         d = ImageDraw.Draw(img)
         if box and circle:
@@ -396,7 +459,7 @@ def draw_photo(src, focus, circle, t, size):
                 _arrow(d, (sx, mid), (cx - (cx - sx) * k, cy - (cy - mid) * k), max(8, int(H * 0.02)))
         _tag(d, t["tag"], W, H, int(H * 0.04))
         return img
-    img, box = _crop_to(src, size, focus, (0.5, 0.56), 0.6 if face else 0.5)
+    img, box = _crop_to(src, size, focus, (0.5, 0.54), 0.6 if face else 0.5, room=True)
     img = _punch(img)
     d = ImageDraw.Draw(img)
     if box and circle:
@@ -461,7 +524,7 @@ def draw_magazine(src, focus, circle, t, size):
     by0 = int(H * (0.36 if wide else 0.27))
     d.rounded_rectangle([bx0 + 8, by0 + 10, bx1 + 8, by1 + 8], radius=int(min(W, H) * 0.05), fill=(60, 50, 40, 255))
     d.rounded_rectangle([bx0, by0, bx1, by1], radius=int(min(W, H) * 0.05), fill=accent)
-    bcx, top = (bx0 + bx1) // 2, int(H * (0.02 if wide else 0.07))
+    bcx, top = (bx0 + bx1) // 2, int(H * (0.045 if wide else 0.07))
     mast, size_ = t["masthead"], int(H * (0.30 if wide else 0.13))
     mast_bottom = top + int(H * 0.1)
     if mast:                                          # before the person, so the head overlaps it

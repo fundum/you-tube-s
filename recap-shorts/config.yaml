@@ -95,8 +95,8 @@ long:                          # "python run.py long": 16:9 full-movie recap; th
   captions: {enabled: false}   # long-form recaps run without burned-in captions (YouTube auto-captions instead)
   plan: {target_seconds: 600, max_tokens: 12000}   # ~10 minutes
   audio: {duck_original: 0.10, music_lufs: -32}
-  tts: {rate: "+2%", polish: true}
-  title_banner: {y: 70, width: 0.80, max_size: 96, seconds: 6}   # big title over the opening 6 s, then fades   # calmer pace for 10 minutes + studio voice polish (EQ, de-ess, compression)
+  tts: {rate: "+2%", polish: true}   # calmer pace for 10 minutes + studio voice polish (EQ, de-ess, compression)
+  title_banner: {y: -60, width: 0.80, max_size: 88, seconds: 6}   # big title over the opening 6 s, 60 px from the bottom (clear of the faces)
   upload: {daily_limit: 1, category_id: "1"}
 
 formats:                       # the film decides how its video is told (pipeline/formats.py); this is each format's look and sound

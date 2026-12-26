@@ -106,10 +106,11 @@ def _make_banner(plan, cfg, tmpdir, key):
         return None
     from .banner import palette_for, title_banner
     W = cfg["video"]["width"]
-    png, _ = title_banner(text, Path(tmpdir) / "title_banner.png", W, palette_for(key),
+    png, h = title_banner(text, Path(tmpdir) / "title_banner.png", W, palette_for(key),
                           box_w=int(W * b.get("width", 0.92)), max_size=b.get("max_size", 88),
                           style=b.get("style", "box"))
-    return png, int(b.get("y", 190))
+    y = int(b.get("y", 190))
+    return png, y if y >= 0 else cfg["video"]["height"] + y - h      # negative: measured from the bottom
 
 
 def _overlays(seg, i, t0, d, banner, cfg, tmpdir, key):
@@ -127,14 +128,18 @@ def _overlays(seg, i, t0, d, banner, cfg, tmpdir, key):
             title_end = 0.0
     if seg.get("label"):
         from .banner import label_tag, palette_for
-        big = cfg["video"]["width"] > cfg["video"]["height"]
-        png, _ = label_tag(seg["label"], Path(tmpdir) / f"label_{i:02d}.png", cfg["video"]["width"], palette_for(key),
-                           size=64 if big else 58)
-        y, start = int(b.get("y", 190)), title_end
-        if banner and title_end >= d - 1.2:           # the title stays up: put the label underneath it
-            from PIL import Image
-            with Image.open(banner[0]) as im:
-                y, start = banner[1] + im.height + 12, 0.0
+        W, H = cfg["video"]["width"], cfg["video"]["height"]
+        wide = W > H
+        png, _ = label_tag(seg["label"], Path(tmpdir) / f"label_{i:02d}.png", W, palette_for(key),
+                           size=54 if wide else 58, left=60 if wide else None)
+        if wide:                                      # 16:9: a corner tag, clear of the faces and of the title below
+            y, start = 56, 0.0
+        else:
+            y, start = int(b.get("y", 190)), title_end
+            if banner and title_end >= d - 1.2:       # the title stays up: put the label underneath it
+                from PIL import Image
+                with Image.open(banner[0]) as im:
+                    y, start = banner[1] + im.height + 12, 0.0
         out.append((png, y, start, d, True, False))
     return out
 
