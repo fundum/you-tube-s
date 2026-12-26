@@ -72,22 +72,27 @@ def _film(meta):
     return f"{meta['title']} ({year})" if year.isdigit() else meta["title"]
 
 
-def promo(kind, meta, cfg, upload_log):
-    """Text naming the film and pointing to the full movie recap on the channel, with links.
+def full_recap_text(film, video):
+    """The call-out with the full recap's name and link (Short descriptions and comments)."""
+    return (f"🍿 Check out the full movie recap of {film} on our channel!\n"
+            f"👉 {video['title']}: https://youtu.be/{video['id']}")
 
-    Goes at the top of a Short's description and into a comment on it ('' when there is nothing to say).
+
+def promo(kind, meta, cfg, upload_log):
+    """(description text, comment text) naming the film and pointing to its full movie recap.
+
+    The comment is '' until the full recap of this same film is up; pipeline/comments.py adds it then.
     """
     lk = cfg.get("links") or {}
     if not lk.get("enabled", True) or kind == "long" or not lk.get("channel_id"):
-        return ""
+        return "", ""
     film = _film(meta)
     feed = channel_feed(lk["channel_id"])
     same = long_for(meta["title"], feed)
     latest = next((v for v in feed if not v["short"]), None)
     lines = []
     if same:
-        lines.append(f"🍿 Check out the full movie recap of {film} on our channel!")
-        lines.append(f"👉 {same['title']}: https://youtu.be/{same['id']}")
+        lines.append(full_recap_text(film, same))
     elif latest:
         lines.append(f"🍿 This is {film}. Check out the full movie recaps on our channel!")
         lines.append(f"👉 Latest: {latest['title']}: https://youtu.be/{latest['id']}")
@@ -97,4 +102,5 @@ def promo(kind, meta, cfg, upload_log):
         rid = recap_short_for(meta["identifier"], upload_log)
         if rid:
             lines.append(f"🎬 {film} explained in 60 seconds: https://youtube.com/shorts/{rid}")
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    return text, (text if same else "")

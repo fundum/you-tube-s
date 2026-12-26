@@ -18,7 +18,8 @@ hook (real dialogue) → narrated fast-cut recap → cliffhanger, with centre ca
 1. Google Cloud Console → enable **YouTube Data API v3** → OAuth client ID, type **Desktop app** →
    download it as `client_secret.json` into this folder.
 2. `python -m pipeline.upload auth` → sign in with the channel's Google account.
-   It saves `token.json` (used by local runs) and prints its content.
+   It saves `token.json` (used by local runs) and prints its content. Allow every permission it asks for:
+   without "manage your YouTube account" (`youtube.force-ssl`) videos upload but comments can't be posted.
 3. For CI, store that printed JSON as the secret/variable `YOUTUBE_TOKEN_JSON`.
 4. Set `upload.enabled: true` (and `privacy` when you are ready) in `config.yaml`.
 
@@ -46,7 +47,14 @@ Repository secrets (Settings → Secrets and variables → Actions):
 | `GEMINI_API_KEY_2` | optional — second key, alternates daily and acts as backup |
 | `YOUTUBE_TOKEN_JSON` | required — whole content of `token.json` from `python -m pipeline.upload auth` |
 
-The same `YOUTUBE_TOKEN_JSON` used by other upload workflows on the channel works here unchanged.
+The same `YOUTUBE_TOKEN_JSON` used by other upload workflows on the channel works here, but a token made for
+uploads only can't post comments; make a new one with the `auth` command above and update it in both repositories.
+
+## Full-recap comments on Shorts
+A film's Shorts go up the day before its full recap (made in `fundum/youtube_videos`). After each
+`python run.py long --upload`, every Short whose film now has a full recap gets a comment with that recap's name
+and link. Posted comments are logged in `comments.json` next to the long-video records, so none is repeated.
+`python run.py comments --dry-run` shows what would be posted.
 To block a film, add a line `identifier<TAB>skipped<TAB>reason` to `done.txt`.
 
 ## Notes
