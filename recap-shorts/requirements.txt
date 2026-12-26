@@ -11,3 +11,4 @@ google-auth
 google-auth-oauthlib
 google-auth-httplib2
 Pillow>=10
+rembg[cpu]>=2.0.60               # person cut-out for magazine thumbnails

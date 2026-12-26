@@ -36,7 +36,7 @@ def _src(film, start, dur):
 
 def _vo_ranges(seg, info):
     """Film ranges (start, dur) a voiceover segment shows; its voice must already be synthesized."""
-    total = seg["_voice"][1] + 0.25                   # small breath between lines
+    total = seg["_voice"][1] + seg.get("_gap", 0.25)  # small breath between lines
     lengths = [b - a for a, b in seg["clips"]]
     L = sum(lengths)
     return total, [(a, min(total * ln / L, info["duration"] - a)) for (a, _), ln in zip(seg["clips"], lengths)]
@@ -107,29 +107,67 @@ def _make_banner(plan, cfg, tmpdir, key):
     from .banner import palette_for, title_banner
     W = cfg["video"]["width"]
     png, _ = title_banner(text, Path(tmpdir) / "title_banner.png", W, palette_for(key),
-                          box_w=int(W * b.get("width", 0.92)), max_size=b.get("max_size", 88))
+                          box_w=int(W * b.get("width", 0.92)), max_size=b.get("max_size", 88),
+                          style=b.get("style", "box"))
     return png, int(b.get("y", 190))
 
 
-def _banner_graph(inputs, banner, d, until=None):
-    """Append the banner input; return the filter turning [vs] into [vout] (only the first `until` s if set)."""
-    if not banner or (until is not None and until <= 0.3):
+def _overlays(seg, i, t0, d, banner, cfg, tmpdir, key):
+    """[(png, y, from, to, fade in, fade out)] shown on this segment, in seconds from its start.
+    The title banner runs for title_banner.seconds (None = the whole video); a segment's label takes its place
+    after that, or sits under it while it is still up."""
+    b, out, title_end = cfg.get("title_banner", {}), [], 0.0
+    if banner:
+        limit = b.get("seconds")
+        title_end = d if limit is None else min(d, float(limit) - t0)
+        if title_end > 0.3:
+            out.append((*banner, 0.0, title_end, limit is not None and t0 < 0.05,
+                        limit is not None and float(limit) - t0 <= d))
+        else:
+            title_end = 0.0
+    if seg.get("label"):
+        from .banner import label_tag, palette_for
+        big = cfg["video"]["width"] > cfg["video"]["height"]
+        png, _ = label_tag(seg["label"], Path(tmpdir) / f"label_{i:02d}.png", cfg["video"]["width"], palette_for(key),
+                           size=64 if big else 58)
+        y, start = int(b.get("y", 190)), title_end
+        if banner and title_end >= d - 1.2:           # the title stays up: put the label underneath it
+            from PIL import Image
+            with Image.open(banner[0]) as im:
+                y, start = banner[1] + im.height + 12, 0.0
+        out.append((png, y, start, d, True, False))
+    return out
+
+
+def _overlay_graph(inputs, overlays, d):
+    """Append the overlay images as inputs; return the filters turning [vs] into [vout]."""
+    if not overlays:
         return "[vs]null[vout];"
-    png, y = banner
-    show = min(d, until) if until is not None else d
-    bi = inputs.count("-i")
-    inputs += ["-loop", "1", "-t", f"{show:.3f}", "-i", str(png)]
-    fade = (f",fade=t=in:st=0:d=0.4:alpha=1,fade=t=out:st={max(0.0, show - 0.6):.3f}:d=0.6:alpha=1"
-            if until is not None else "")
-    return f"[{bi}:v]format=rgba{fade}[bn];[vs][bn]overlay=0:{y}:eof_action=pass[vout];"
+    graph, last = "", "vs"
+    for n, (png, y, a, b, fade_in, fade_out) in enumerate(overlays):
+        bi, show = inputs.count("-i"), b - a
+        inputs += ["-loop", "1", "-t", f"{show:.3f}", "-i", str(png)]
+        fade = ",fade=t=in:st=0:d=0.3:alpha=1" if fade_in else ""
+        fade += f",fade=t=out:st={max(0.0, show - 0.5):.3f}:d=0.5:alpha=1" if fade_out else ""
+        nxt = "vout" if n == len(overlays) - 1 else f"ov{n}"
+        graph += (f"[{bi}:v]format=rgba{fade},setpts=PTS+{a:.3f}/TB[bn{n}];"
+                  f"[{last}][bn{n}]overlay=0:{y}:eof_action=pass:enable='between(t,{a:.3f},{b:.3f})'[{nxt}];")
+        last = nxt
+    return graph
 
 
-def _render_original(film, info, seg, transcript, out, cfg, mode, tmp, banner=None, until=None):
+def _grade(cfg):
+    """The format's colour grade as an extra filter (video.grade in config.yaml)."""
+    g = str(cfg["video"].get("grade") or "").strip()
+    return f",{g},format=yuv420p" if g else ""
+
+
+def _render_original(film, info, seg, transcript, out, cfg, mode, tmp, overlays=()):
     s, e = seg["start"], seg["end"]
     d = e - s
     cx = face_center_x(film, s, e) if mode == "crop" else 0.5
     ass = write_ass(words_in_range(transcript, s, e), tmp.with_suffix(".ass"), cfg, y=_caption_y(info, cfg, mode))
-    vchain = filter_for_clip(info, cfg, mode, cx, "o")
+    vchain = filter_for_clip(info, cfg, mode, cx, "o") + _grade(cfg)
     graph = f"[0:v]{vchain}[vf];[vf]{_subs(ass, cfg)}[vs];"
     inputs = _src(film, s, d)
     if info["has_audio"]:
@@ -137,21 +175,21 @@ def _render_original(film, info, seg, transcript, out, cfg, mode, tmp, banner=No
     else:
         inputs += ["-f", "lavfi", "-t", f"{d:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
         graph += f"[1:a]{AFMT}[aout];"
-    graph += _banner_graph(inputs, banner, d, until)
+    graph += _overlay_graph(inputs, overlays, d)
     graph = graph.rstrip(";")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
          "-t", f"{d:.3f}", *ENC, str(out)])
     return d
 
 
-def _render_voiceover(film, info, seg, out, cfg, mode, tmp, banner=None, until=None):
+def _render_voiceover(film, info, seg, out, cfg, mode, tmp, overlays=()):
     voice, _, words = seg["_voice"]
     total, ranges = _vo_ranges(seg, info)
     inputs, vparts, aparts = [], [], []
     for i, (a, di) in enumerate(ranges):
         inputs += _src(film, a, di)
         cx = face_center_x(film, a, a + di) if mode == "crop" else 0.5
-        vparts.append(f"[{i}:v]{filter_for_clip(info, cfg, mode, cx, str(i))},trim=duration={di:.3f}[v{i}];")
+        vparts.append(f"[{i}:v]{filter_for_clip(info, cfg, mode, cx, str(i))}{_grade(cfg)},trim=duration={di:.3f}[v{i}];")
         if info["has_audio"]:
             aparts.append(f"[{i}:a]{AFMT},atrim=duration={di:.3f},apad=whole_dur={di:.3f}[a{i}];")
     k = len(ranges)
@@ -164,7 +202,7 @@ def _render_voiceover(film, info, seg, out, cfg, mode, tmp, banner=None, until=N
         graph += f"[{k}:a]{AFMT},apad[vo];[bed][vo]amix=inputs=2:duration=first:normalize=0[aout]"
     else:
         graph += f"[{k}:a]{AFMT},apad,atrim=duration={total:.3f}[aout]"
-    graph += ";" + _banner_graph(inputs, banner, total, until)
+    graph += ";" + _overlay_graph(inputs, overlays, total)
     graph = graph.rstrip(";")
     run(["ffmpeg", "-y", *inputs, "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
          "-t", f"{total:.3f}", *ENC, str(out)])
@@ -191,19 +229,21 @@ def assemble(film, info, plan, transcript, out_path, cfg, workdir):
         if seg["mode"] == "voiceover":
             wav = tmpdir / f"seg_{i:02d}.voice.wav"
             seg["_voice"] = (wav, *synthesize(seg["text"], wav, cfg))
+            seg["_gap"] = float(cfg["audio"].get("line_gap", 0.25))
     _colourize_all(film, info, plan, cfg, tmpdir)
-    banner = _make_banner(plan, cfg, tmpdir, Path(out_path).stem)
-    show_for = cfg.get("title_banner", {}).get("seconds")       # None = the whole video (Shorts)
+    key = Path(out_path).stem
+    banner = _make_banner(plan, cfg, tmpdir, key)
     parts, total, narration = [], 0.0, []
     for i, seg in enumerate(plan["segments"]):
         out = tmpdir / f"seg_{i:02d}.mp4"
         tmp = tmpdir / f"seg_{i:02d}"
         seg["_t"] = total                             # start time in the finished video (for chapters)
-        until = None if show_for is None else float(show_for) - total
         if seg["mode"] == "original_audio":
-            d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp, banner, until)
+            over = _overlays(seg, i, total, seg["end"] - seg["start"], banner, cfg, tmpdir, key)
+            d = _render_original(film, info, seg, transcript, out, cfg, mode, tmp, over)
         else:
-            d = _render_voiceover(film, info, seg, out, cfg, mode, tmp, banner, until)
+            over = _overlays(seg, i, total, _vo_ranges(seg, info)[0], banner, cfg, tmpdir, key)
+            d = _render_voiceover(film, info, seg, out, cfg, mode, tmp, over)
             narration.append((total, total + d))
         total += d
         parts.append(out)

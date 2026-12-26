@@ -93,10 +93,10 @@ def uploads_today(kind="recap"):
     return sum(1 for e in log if e.get("date") == _today() and e.get("kind", "recap") == kind)
 
 
-def _record(video_id, title, identifier, kind="recap"):
+def _record(video_id, title, identifier, kind="recap", fmt=""):
     log = read_json(UPLOAD_LOG) if UPLOAD_LOG.exists() else []
     log.append({"date": _today(), "time": dt.datetime.now().strftime("%H:%M"), "id": video_id, "kind": kind,
-                "title": title, "film": identifier, "url": (f"https://youtu.be/{video_id}" if kind == "long" else f"https://youtube.com/shorts/{video_id}")})
+                "format": fmt, "title": title, "film": identifier, "url": (f"https://youtu.be/{video_id}" if kind == "long" else f"https://youtube.com/shorts/{video_id}")})
     write_json(UPLOAD_LOG, log)
 
 
@@ -211,7 +211,7 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
 
     vid = resp["id"]
     print(f"[upload] {'https://youtu.be/' if kind == 'long' else 'https://youtube.com/shorts/'}{vid} ({up['privacy']})")
-    _record(vid, title, meta["identifier"], kind)
+    _record(vid, title, meta["identifier"], kind, plan.get("format") or "")
     if comment:
         _comment(yt, vid, comment, cfg)
 

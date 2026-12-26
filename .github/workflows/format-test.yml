@@ -1,0 +1,33 @@
+name: Format test (temporary)
+on:
+  push:
+    branches: [content-formats]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: recap, film: Detour}
+          - {kind: edit, film: TheStranger_0}
+          - {kind: long, film: Detour}
+    defaults: {run: {working-directory: recap-shorts}}
+    env:
+      PYTHONUNBUFFERED: "1"
+      GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: recap-shorts/requirements.txt}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core
+          pip install -q -r requirements.txt
+      - run: python ../.github/format_test.py ${{ matrix.kind }} ${{ matrix.film }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "test-${{ matrix.kind }}", path: recap-shorts/output/, retention-days: 3, if-no-files-found: ignore}

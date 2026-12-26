@@ -1,7 +1,8 @@
 """Second public-domain check: Wikipedia's "List of films in the public domain in the United States".
 
-Internet Archive licences are set by uploaders, so films that Wikipedia also lists (with sources) are
-tried first. The list is curated, not complete: films missing from it are still allowed, just later.
+Internet Archive licences are set by uploaders, so automatic runs only use films that Wikipedia also lists (with
+sources). The list is curated, not complete: a film missing from it can still be made by hand (films.txt, --film)
+after you have checked its rights yourself.
 """
 import json
 import re

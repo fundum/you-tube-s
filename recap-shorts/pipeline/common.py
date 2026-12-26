@@ -1,3 +1,4 @@
+import copy
 import json
 import subprocess
 from pathlib import Path
@@ -10,6 +11,14 @@ ROOT = Path(__file__).resolve().parent.parent
 def load_config(path=None):
     with open(path or ROOT / "config.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def merged(base, extra):
+    """A copy of base with extra laid over it (nested keys merge, lists and values replace)."""
+    out = copy.deepcopy(base)
+    for k, v in (extra or {}).items():
+        out[k] = merged(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else copy.deepcopy(v)
+    return out
 
 
 def run(cmd, quiet=True):

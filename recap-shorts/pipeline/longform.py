@@ -1,80 +1,80 @@
 """Long-form 16:9 "full movie recap": the whole story, beginning to end, told by the narrator over the film's
 own clips, with short stretches of real dialogue, background music under the narration, YouTube chapters and
 a bold thumbnail. Reuses the Shorts machinery (plan JSON shape, TTS, assemble) with the `long:` config."""
-import copy
 import os
 from pathlib import Path
 
-from .common import ROOT, read_json, run, write_json
-from .plan import _extract_json, _gemini_keys, check_length, validate
+from .common import ROOT, merged, read_json, run, write_json
+from .formats import RECAP, SAFE, menu, originality, recent, recent_titles
+from .plan import _gemini_keys, check_format, check_length, estimate_seconds, validate
+from .thumbs import THUMB_FIELDS, THUMB_RULES
 from .transcribe import compact
 
 SCHEMA = """{
+  "format": "the format you chose",
+  "format_reason": "why it suits this film, under 15 words",
+  "narrator": "male or female (only matters when a character narrates)",
   "title": "curiosity hook | Film Name (Year) Movie Recap",
   "hook": "ON-SCREEN TITLE, 4-8 WORDS, one or two *key* words in asterisks",
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["10-15 tags"],
-  "thumbnail_text": "2-4 PUNCHY WORDS",
-  "lesson": "the best one-line takeaway from the film, under 18 words",
+{thumb}  "lesson": "the best one-line takeaway from the film, under 18 words",
   "thumbnail_time": 0.0,
   "segments": [
     {"mode": "original_audio", "start": 0.0, "end": 0.0},
-    {"mode": "voiceover", "chapter": "Intro", "text": "2-3 sentences", "clips": [[start, end], [start, end]]},
-    {"mode": "voiceover", "text": "...", "clips": [[start, end]]},
+    {"mode": "voiceover", "chapter": "chapter name", "label": "", "text": "2-3 sentences", "clips": [[start, end], [start, end]]},
+    {"mode": "voiceover", "label": "", "text": "...", "clips": [[start, end]]},
     {"mode": "original_audio", "start": 0.0, "end": 0.0}
   ]
 }"""
 
-RULES = """You write and edit a long-form YouTube movie recap ("full movie explained"), 16:9.
-Tell the WHOLE story of the film from beginning to end, including every twist and the ending.
-Structure, in this order:
-1. COLD OPEN: one "original_audio" segment of 10-20 s, the most gripping stretch of real dialogue
-   (not from the ending). Start and end on sentence boundaries.
-2. INTRO: one "voiceover" segment with "chapter": "Intro" that names the film and year, sets up the
-   premise and makes the viewer want to stay.
-3. STORY: {n_lo}-{n_hi} "voiceover" segments that follow the plot in film order. A calm, gripping narrator,
-   present tense, plain words, 2-3 sentences each (25-45 words). Introduce each character clearly the first
-   time (use the names the film uses). For each segment give 2-4 clips ([start, end] in seconds, 3-6 s each)
-   that show what is being said; use dialogue timestamps to find scenes; gaps between lines are action and
-   reaction shots. Clips move forward through the film and never repeat.
-   After every 4-6 voiceovers, add one "original_audio" segment (6-20 s) of a key line of real dialogue
-   from that point of the story: 6-10 of them in total.
-4. ENDING: explain exactly how it ends and what it means.
-5. WHAT WE CAN LEARN: one or two "voiceover" segments, the first with "chapter": "What We Can Learn",
-   giving 2-3 takeaways from the film: a life lesson, a funny or sarcastic observation, a quotable line
-   (e.g. "Lesson one: if your dream girl only calls when she needs money, she's not your dream girl.").
-   Also put the best one in "lesson".
-6. OUTRO: one short voiceover with a one-line verdict, then ask viewers to comment and subscribe for more
-   classic movie recaps.
-Mark the first segment of each part of the story with "chapter": "short chapter name" (7-10 chapters,
-the first one "Intro"). Also write:
+RULES = """You write and edit long-form YouTube movie recaps ("full movie explained"), 16:9.
+Tell the WHOLE story of the film, including every twist and the ending. No two of our videos may feel the same: the
+film decides how its video is told. Read the transcript, choose the ONE format below that suits this film's story
+best, and follow it exactly.
+
+FORMATS
+{formats}
+
+BUILDING BLOCKS (the segments array, in playing order; the example shape below is not an order to copy)
+- "original_audio": 6-20 s of the film's real dialogue. Start and end on sentence boundaries. Unless the format says
+  otherwise use 6-10 of them, spread through the video.
+- "voiceover": the narrator, {n_lo}-{n_hi} of them unless the format says otherwise: plain words, present tense, 2-3
+  sentences each (25-45 words). Introduce each character clearly the first time (use the names the film uses). React
+  and judge like a person with opinions: say what is clever, foolish, cruel or funny, don't just list events. Give each
+  2-4 clips ([start, end] in seconds, 3-6 s each unless the format says otherwise) that show what is being said; use
+  dialogue timestamps to find scenes; gaps between lines are action and reaction shots. Clips move forward through the
+  film (an opening may jump ahead) and never repeat.
+- "label": at most 4 words in capitals, shown on screen with that voiceover, only where the format asks for one.
+- "chapter": a short chapter name on the first voiceover of each part of the video: 7-10 chapters, named to suit the
+  format.
+
+RULES
+- Total length about {target} s (about {words} words of narration; the narrator speaks ~2.6 words per second).
+- "lesson": the best takeaway from the film: a life lesson, a funny or sarcastic observation, or a quotable line,
+  under 18 words. One voiceover near the end must say it word for word, in the format's voice.
+- Last voiceover: a one-line verdict, one specific question about THIS film for the comments, and an invitation to
+  subscribe in fresh words. Never call the film a "masterpiece" or a "classic that shows".
+- Only say what the film shows. Never invent facts about the film, its makers or its characters, and never copy long
+  lines of dialogue into the narration.
+{safe}
+- Every timestamp must lie in the transcript range (0 to {duration:.0f} s).{recent}
+Also write:
 - "title": under 90 chars, no hashtags, in the form "<curiosity hook> | <Film> (<Year>) Movie Recap",
   where the hook is a twist, a stake or a question that makes people click, never a plot summary
   (e.g. "7 Strangers Trapped With the Dead | Night of the Living Dead (1968) Movie Recap")
 - "hook": the big title shown on screen over the opening: 4-8 words in capitals that create curiosity
   (e.g. "THE DEAD WILL NOT *STAY DEAD*"); wrap the 1-2 most dramatic words in *asterisks*
 - "description", "tags"
-- "thumbnail_text": 2-4 punchy words in capitals that make people click (no film title)
+{thumb_rules}
 - "thumbnail_time": seconds of a striking close-up or dramatic moment for the thumbnail
-Total length about {target} s (about {words} words of narration; the narrator speaks ~2.6 words per second).
-Write the narration in your own words; never copy long lines of dialogue into it.
-Every timestamp must lie in the transcript range (0 to {duration:.0f} s).
 Return ONLY JSON matching this shape:
 {schema}"""
 
 
 def long_config(cfg):
     """The normal config with the `long:` section laid over it (nested keys merge)."""
-    out = copy.deepcopy(cfg)
-
-    def merge(dst, src):
-        for k, v in src.items():
-            if isinstance(v, dict) and isinstance(dst.get(k), dict):
-                merge(dst[k], v)
-            else:
-                dst[k] = v
-    merge(out, cfg.get("long", {}))
-    return out
+    return merged(cfg, cfg.get("long", {}))
 
 
 def records_dir():
@@ -84,8 +84,9 @@ def records_dir():
     return d
 
 
-def check_long(plan, duration, min_voiceovers=15):
+def check_long(plan, duration):
     plan = validate(plan, duration, lesson_before_outro=True)
+    min_voiceovers = RECAP.get(plan.get("format"), {}).get("voiceovers", 15)
     n = sum(s["mode"] == "voiceover" for s in plan["segments"])
     if n < min_voiceovers:
         raise ValueError(f"only {n} voiceover segments; the full story needs at least {min_voiceovers}")
@@ -102,8 +103,12 @@ def make_long_plan(meta, transcript, duration, cfg):
         return check_long(read_json(path), duration)
     target = int(cfg["plan"]["target_seconds"])
     narr = target - 120                                # ~2 minutes are real dialogue
+    log = records_dir() / "uploads.json"
+    avoid = recent("long", log, cfg)
+    print(f"[long] formats not to repeat: {', '.join(avoid) or 'none'}")
     prompt = (RULES.format(target=target, words=int(narr * 2.6), n_lo=max(15, narr // 16), n_hi=max(20, narr // 11),
-                           duration=duration, schema=SCHEMA)
+                           duration=duration, schema=SCHEMA.replace("{thumb}", THUMB_FIELDS), formats=menu("long", avoid),
+                           recent=originality(recent_titles(log)), thumb_rules=THUMB_RULES, safe=SAFE)
               + f"\n\nFILM: {meta['title']} ({meta.get('year', '')}) — public domain, from {meta['source_url']}"
               + "\n\nTRANSCRIPT (seconds):\n" + compact(transcript))
     if not _gemini_keys():
@@ -111,7 +116,11 @@ def make_long_plan(meta, transcript, duration, cfg):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(prompt, encoding="utf-8")
         raise SystemExit(f"No GEMINI_API_KEY_1. Prompt saved to {p}; save the JSON reply as {path} and run again.")
-    plan = _ask_gemini(prompt, duration, cfg, check=lambda p: check_length(check_long(p, duration), target))
+
+    def check(p):
+        p = check_length(check_long(p, duration), target)
+        return check_format(p, "long", avoid, estimate_seconds(p))
+    plan = _ask_gemini(prompt, duration, cfg, check=check)
     write_json(path, plan)
     return plan
 

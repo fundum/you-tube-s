@@ -50,6 +50,8 @@ def pick_track(cfg, kind="recap"):
     folder = MUSIC_DIR if kind == "recap" else MUSIC_DIR / kind
     ensure_tracks(a.get("music_tracks", []), folder)
     tracks = [p for p in folder.glob("*") if p.suffix.lower() in EXTS and p.stat().st_size > 500_000]
+    wanted = {_file_for(t, folder) for t in a.get("music_tracks", [])}      # this format's mood, if we have it
+    tracks = [p for p in tracks if p in wanted] or tracks
     if not tracks:
         return None, ""
     track = random.choice(tracks)
