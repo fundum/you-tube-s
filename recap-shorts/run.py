@@ -7,6 +7,7 @@
   python run.py auto --upload                         unattended: films.txt, else find a public-domain film
   python run.py edit --upload                         unattended scene edit (music + cuts, no narration)
   python run.py long --upload                         unattended 16:9 full-movie recap (~10 min, chapters)
+  python run.py comments [--dry-run]                  comment on each film's Shorts with its full recap's name + link
   python run.py local film.mp4 --title "My Film"      use a video file you own instead
 Add --upload to send the result to YouTube (needs YT_* secrets and upload.enabled: true).
 """
@@ -376,6 +377,9 @@ def main():
     ed.add_argument("--film", help="Internet Archive identifier (rights checked by you)")
     lo = sub.add_parser("long", help="16:9 full-movie recap (~10 min) with chapters and music")
     lo.add_argument("--film", help="Internet Archive identifier (rights checked by you)")
+    co = sub.add_parser("comments", help="comment on Shorts whose film has a full recap (also runs after long --upload)")
+    co.add_argument("--dry-run", action="store_true", help="show the comments without posting")
+    co.add_argument("--config")
     pr = sub.add_parser("prepare"); pr.add_argument("query_or_id"); pr.add_argument("--rights-checked", action="store_true")
     pr.add_argument("--config")
     l = sub.add_parser("local"); l.add_argument("video"); l.add_argument("--title", required=True)
@@ -385,6 +389,8 @@ def main():
         p.add_argument("--force", action="store_true", help="upload even if today's upload limit is reached")
         p.add_argument("--config")
     a = ap.parse_args()
+    for stream in (sys.stdout, sys.stderr):          # a Windows console can't print the emoji in titles and links
+        stream.reconfigure(errors="replace")
     cfg = load_config(getattr(a, "config", None))
 
     if a.cmd == "search":
@@ -408,6 +414,13 @@ def main():
         return
     if a.cmd == "long":
         long_video(cfg, a.upload, a.force, a.film)
+        if a.upload and cfg["upload"]["enabled"]:
+            from pipeline.comments import comment_on_shorts
+            comment_on_shorts(cfg)
+        return
+    if a.cmd == "comments":
+        from pipeline.comments import comment_on_shorts
+        comment_on_shorts(cfg, dry_run=a.dry_run)
         return
 
     from pipeline.fetch import SkipFilm, fetch

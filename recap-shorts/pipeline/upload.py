@@ -109,18 +109,36 @@ def _thumbnail(video_path, plan):
     return out
 
 
+def upload_only_token(error):
+    """True when YouTube refused because the token was never granted youtube.force-ssl."""
+    return "insufficient" in str(error).lower()
+
+
+def warn(message):
+    """Print a problem; in GitHub Actions it also shows on the run's summary page."""
+    message = " ".join(message.split())             # a GitHub annotation is one line
+    print(f"::warning title=YouTube comments::{message}" if os.environ.get("GITHUB_ACTIONS") else f"[upload] {message}")
+
+
+TOKEN_HINT = ("The YouTube token only allows uploads, so comments can't be posted: run  python -m pipeline.upload auth  "
+              "once and update the YOUTUBE_TOKEN_JSON secret.")
+
+
+def post_comment(yt, video_id, text, cfg):
+    """Post a comment on a video as the channel; returns the comment's id."""
+    r = yt.commentThreads().insert(part="snippet", body={"snippet": {
+        "channelId": (cfg.get("links") or {}).get("channel_id", ""), "videoId": video_id,
+        "topLevelComment": {"snippet": {"textOriginal": text[:9000]}}}}).execute()
+    return r["id"]
+
+
 def _comment(yt, video_id, text, cfg):
     """Comment on the new video (best effort: needs a token with youtube.force-ssl)."""
     try:
-        yt.commentThreads().insert(part="snippet", body={"snippet": {
-            "channelId": (cfg.get("links") or {}).get("channel_id", ""), "videoId": video_id,
-            "topLevelComment": {"snippet": {"textOriginal": text[:9000]}}}}).execute()
+        post_comment(yt, video_id, text, cfg)
         print("[upload] comment posted")
     except Exception as e:
-        hint = (" The YouTube token only allows uploads: run  python -m pipeline.upload auth  once and "
-                "update the YOUTUBE_TOKEN_JSON secret to enable comments.") if "insufficient" in str(e).lower() \
-            or "403" in str(e) else ""
-        print(f"[upload] comment not posted ({str(e)[:160]}).{hint}")
+        warn(TOKEN_HINT if upload_only_token(e) else f"comment not posted ({str(e)[:160]})")
 
 
 def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="recap"):
@@ -147,12 +165,12 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
         desc = f"{desc}\n\n{plan['music_credit']}"
     try:
         from .links import promo
-        links = promo(kind, meta, cfg, UPLOAD_LOG)
+        links, comment = promo(kind, meta, cfg, UPLOAD_LOG)
         if links:
             print(f"[upload] description links:\n{links}")
     except Exception as e:                          # links are a bonus, never block an upload
         print(f"[upload] links skipped ({e})")
-        links = ""
+        links = comment = ""
     if plan.get("lesson"):
         lesson = plan["lesson"].strip()
         desc = f"💡 What we can learn from this movie: {lesson}\n\n{desc}"
@@ -194,8 +212,8 @@ def upload(video_path, plan, meta, cfg, force=False, allow_browser=False, kind="
     vid = resp["id"]
     print(f"[upload] {'https://youtu.be/' if kind == 'long' else 'https://youtube.com/shorts/'}{vid} ({up['privacy']})")
     _record(vid, title, meta["identifier"], kind)
-    if links:
-        _comment(yt, vid, links, cfg)
+    if comment:
+        _comment(yt, vid, comment, cfg)
 
     if up.get("thumbnail", True):
         try:
