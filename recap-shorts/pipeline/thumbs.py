@@ -20,12 +20,14 @@ from pathlib import Path
 
 from .common import ROOT, run
 
-THUMB_RULES = """- "thumbnail_text": 2-4 punchy ALL-CAPS words for the thumbnail. Title and thumbnail are a CURIOSITY PAIR: together
+THUMB_RULES = """- "thumbnail_text": an intriguing title for the thumbnail, 3-5 punchy ALL-CAPS words. Title and thumbnail are a CURIOSITY PAIR: together
   they raise one burning question that only the video answers. The thumbnail never repeats the title; it adds the
   surprising, emotional or "wait, what?" part (no year; the year gets its own badge). A short question or exclamation
   works well. Wrap the ONE most striking word in asterisks for yellow emphasis, e.g. title "He Stole a Dead Man's
-  Car" -> thumbnail "SHE *KNOWS*"; title "She Married a Stranger" -> "CHECK THE *CLOCK*". Honest: never promise
-  something the video does not show.
+  Car" -> thumbnail "SHE *KNOWS*"; title "She Married a Stranger" -> "CHECK THE *CLOCK*". Say what
+  is strange in THIS story: a person and the impossible, wrong or secret thing about them ("HE *SOLVED* HIS OWN MURDER",
+  "SHE *KNOWS* HIM"). Never a mood that fits any film ("EVIL LIVES HERE", "BOUND BY MURDER", "DARK SECRETS"). Honest:
+  never promise something the video does not show.
 - "thumbnail_style": the thumbnail look that fits THIS story best:
   "curiosity" = an odd object, a clue, a mystery or a threat (giant words + red circle);
   "face" = the story is about a person and their emotion (tight close-up of a face);
@@ -36,7 +38,7 @@ THUMB_RULES = """- "thumbnail_text": 2-4 punchy ALL-CAPS words for the thumbnail
   "GUILTY"); max 10 letters.
 - "thumbnail_focus": 1-4 words naming the single most intriguing THING a viewer would see in the footage and wonder
   about (e.g. "the clock tower", "the woman's knife", "the car"); the thumbnail circles it in red."""
-THUMB_FIELDS = """  "thumbnail_text": "2-4 PUNCHY *WORDS*",
+THUMB_FIELDS = """  "thumbnail_text": "3-5 INTRIGUING *WORDS*",
   "thumbnail_style": "curiosity, face, editorial or magazine",
   "thumbnail_masthead": "ONE WORD",
   "thumbnail_focus": "the thing to circle",
