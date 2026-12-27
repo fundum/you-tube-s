@@ -192,6 +192,9 @@ def problem(plan, kind, avoid=()):
     risky = ad_risk(plan)
     if risky:
         return f'the word "{risky}" in the title, hook, thumbnail or first voiceover can limit the ads: say it in a milder way'
+    words = re.findall(r"[\w'’-]+", str(plan.get("thumbnail_text") or ""))
+    if not 3 <= len(words) <= 6:
+        return '"thumbnail_text" must be an intriguing title of 3-5 words about what is strange in this story'
     if kind == "edit":
         return _edit_problem(plan, fmt)
     segs = plan["segments"]
