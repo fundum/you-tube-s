@@ -199,7 +199,7 @@ def _render_voiceover(film, info, seg, out, cfg, mode, tmp, overlays=()):
             aparts.append(f"[{i}:a]{AFMT},atrim=duration={di:.3f},apad=whole_dur={di:.3f}[a{i}];")
     k = len(ranges)
     inputs += ["-i", str(voice)]
-    ass = write_ass(words, tmp.with_suffix(".ass"), cfg, lowercase=True, y=_caption_y(info, cfg, mode))
+    ass = write_ass(words, tmp.with_suffix(".ass"), cfg, y=_caption_y(info, cfg, mode))
     graph = "".join(vparts) + "".join(f"[v{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[vc];[vc]{_subs(ass, cfg)}[vs];"
     duck = cfg["audio"]["duck_original"]
     if info["has_audio"] and duck > 0:

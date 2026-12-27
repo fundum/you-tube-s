@@ -131,7 +131,20 @@ EDIT = {
 
 # Videos that break these can lose ads or be age-restricted, so every prompt carries them.
 SAFE = """- Keep the title, hook, thumbnail words, description and narration suitable for advertisers: no gore, no graphic
-  description of death or violence, no slurs, nothing sexual. Suggest the danger, don't describe the wound."""
+  description of death or violence, no slurs, nothing sexual. Suggest the danger, don't describe the wound.
+  The title, hook, thumbnail words and first voiceover matter most: never use words like Nazi, Hitler, suicide, rape,
+  strangle, stab, corpse, torture or massacre there."""
+# words that can limit the ads on a video when they are in its title, thumbnail or opening
+AD_RISK = re.compile(r"\b(nazis?|hitler|holocaust|genocide|rap(?:e[ds]?|ists?)|suicid\w*|strangl\w*|stab(?:s|bed|bing)?|corpses?|"
+                     r"tortur\w*|massacre\w*|slaughter\w*|behead\w*|gore|gory|porn\w*|nudes?|naked|sex\w*|terroris[tm]s?)\b", re.I)
+
+
+def ad_risk(plan):
+    """The first risky word in the title, hook, thumbnail words or opening narration ('' = none)."""
+    first = next((s.get("text", "") for s in plan.get("segments", []) if s.get("mode") == "voiceover"), "")
+    title = str(plan.get("title", "")).split("|")[0]          # the film's own name after the | can't be changed
+    m = AD_RISK.search(" . ".join([title, *(str(plan.get(k) or "") for k in ("hook", "thumbnail_text")), first]).replace("*", ""))
+    return m.group(0) if m else ""
 
 
 # --------------------------------------------------------------------------- choosing
@@ -174,6 +187,11 @@ def problem(plan, kind, avoid=()):
     known = EDIT if kind == "edit" else RECAP
     if fmt not in known or fmt in avoid:
         return f'"format" must be one of: {", ".join(k for k in known if k not in avoid)}'
+    if AD_RISK.search(str(plan.get("thumbnail_masthead") or "")):
+        plan["thumbnail_masthead"] = ""
+    risky = ad_risk(plan)
+    if risky:
+        return f'the word "{risky}" in the title, hook, thumbnail or first voiceover can limit the ads: say it in a milder way'
     if kind == "edit":
         return _edit_problem(plan, fmt)
     segs = plan["segments"]

@@ -220,6 +220,9 @@ def cutout(img):
         if not 0.06 <= alpha.mean() <= 0.70 or big > 3:
             print(f"[thumb] cut-out rejected (covers {alpha.mean():.0%}, {big} pieces)")
             return None
+        if alpha[:3].any(axis=0).mean() > 0.04:       # the head runs out of the picture: it would end in a flat edge
+            print("[thumb] cut-out rejected (cut off at the top)")
+            return None
         return rgba
     except Exception as e:
         print(f"[thumb] no cut-out ({str(e)[:120]})")
