@@ -20,7 +20,9 @@ from pathlib import Path
 
 from .common import ROOT, run
 
-THUMB_RULES = """- "thumbnail_text": an intriguing title for the thumbnail, 3-5 punchy ALL-CAPS words. Title and thumbnail are a CURIOSITY PAIR: together
+THUMB_RULES = """- "thumbnail_options": five different thumbnail titles, each built on another strange fact, secret or danger in the
+  story. "thumbnail_text": the one of them most people would click, in ALL CAPS. Use as many words as it needs (the
+  lettering shrinks to fit), but no word that adds nothing. Title and thumbnail are a CURIOSITY PAIR: together
   they raise one burning question that only the video answers. The thumbnail never repeats the title; it adds the
   surprising, emotional or "wait, what?" part (no year; the year gets its own badge). A short question or exclamation
   works well. Wrap the ONE most striking word in asterisks for yellow emphasis, e.g. title "He Stole a Dead Man's
@@ -38,7 +40,7 @@ THUMB_RULES = """- "thumbnail_text": an intriguing title for the thumbnail, 3-5 
   "GUILTY"); max 10 letters.
 - "thumbnail_focus": 1-4 words naming the single most intriguing THING a viewer would see in the footage and wonder
   about (e.g. "the clock tower", "the woman's knife", "the car"); the thumbnail circles it in red."""
-THUMB_FIELDS = """  "thumbnail_text": "3-5 INTRIGUING *WORDS*",
+THUMB_FIELDS = """  "thumbnail_options": ["...", "...", "...", "...", "..."], "thumbnail_text": "THE MOST *CLICKABLE* ONE",
   "thumbnail_style": "curiosity, face, editorial or magazine",
   "thumbnail_masthead": "ONE WORD",
   "thumbnail_focus": "the thing to circle",
@@ -273,6 +275,13 @@ def _fit(d, text, make, start, max_w, max_lines, smallest=34):
         size = int(size * 0.92)
 
 
+def _rows(text, usual):
+    """(lines allowed, size factor): longer titles get more, smaller lines, so the words take the same space."""
+    n = len(text.split())
+    rows = usual + (n > 5) + (n > 8)
+    return rows, usual / rows
+
+
 def _draw_line(d, x, y, line, font, colour, key_colour, stroke=0, shadow=0):
     for word, key in line:
         if shadow:
@@ -417,7 +426,7 @@ def _left_fade(img, share=0.62):
 def _words_left(d, t, W, H):
     """Year badge + giant outlined words in the left half: (right edge, middle y) for the arrow to start from."""
     margin = int(W * 0.05)
-    font, fs, lines = _fit(d, t["text"], _font, int(H * 0.2), int(W * 0.5), 3)
+    font, fs, lines = _fit(d, t["text"], _font, int(H * 0.2 * _rows(t["text"], 3)[1]), int(W * 0.5), _rows(t["text"], 3)[0])
     lh = int(fs * 1.05)
     y = top = max(int(H * 0.30), (H - lh * len(lines)) // 2 + int(H * 0.08))
     if t["year"]:
@@ -432,7 +441,8 @@ def _words_left(d, t, W, H):
 def _header_box(d, t, W, H, y0, key=(230, 20, 180), max_lines=3, start=0.105):
     """White box with the words (vertical layouts); returns its bottom."""
     margin, pad = int(W * 0.06), int(W * 0.035)
-    font, fs, lines = _fit(d, t["text"], _font, int(W * start), W - 2 * margin - 2 * pad, max_lines)
+    rows, k = _rows(t["text"], max_lines)
+    font, fs, lines = _fit(d, t["text"], _font, int(W * start * k), W - 2 * margin - 2 * pad, rows)
     lh = int(fs * 1.15)
     bottom = y0 + lh * len(lines) + 2 * pad
     d.rectangle([margin + 10, y0 + 10, W - margin + 10, bottom + 10], fill="black")
@@ -491,8 +501,10 @@ def draw_editorial(src, focus, circle, t, size):
         y = d.textbbox((margin, y), t["year"], font=yf)[3] + int(H * 0.02)
         d.line([(margin, y), (margin + int(W * (0.12 if wide else 0.2)), y)], fill=red, width=max(4, W // 250))
         y += int(H * 0.035)
-    font, fs, lines = _fit(d, t["text"].title(), _serif, int(H * (0.13 if wide else 0.06)),
-                           int(W * 0.38) if wide else W - 2 * margin, 4 if wide else 3)
+    rows, k = _rows(t["text"], 4 if wide else 3)
+    title = " ".join(w.capitalize() if w[:1] != "*" else "*" + w[1:].capitalize() for w in t["text"].split())
+    font, fs, lines = _fit(d, title, _serif, int(H * (0.13 if wide else 0.06) * k),
+                           int(W * 0.38) if wide else W - 2 * margin, rows)
     for line in lines:
         _draw_line(d, margin, y, line, font, ink, red)
         y += int(fs * 1.12)
@@ -576,7 +588,7 @@ def draw_magazine(src, focus, circle, t, size):
     margin = int(W * 0.05)
     if t["year"]:
         _badge(d, t["year"], _font(int(H * 0.075)), margin, int(H * 0.22))
-    font, fs, lines = _fit(d, t["text"], _font, int(H * 0.13), int(W * 0.38), 3)
+    font, fs, lines = _fit(d, t["text"], _font, int(H * 0.13 * _rows(t["text"], 3)[1]), int(W * 0.38), _rows(t["text"], 3)[0])
     y = int(H * 0.40)
     for line in lines:
         _draw_line(d, margin, y, line, font, (24, 20, 16), accent)
@@ -623,7 +635,7 @@ def _spec(plan, meta, kind, key):
     mast = re.sub(r"[^A-Z0-9' -]", "", str(plan.get("thumbnail_masthead") or "").upper()).split()
     style = str(plan.get("thumbnail_style") or "").strip().lower()
     year = str(meta.get("year") or "").strip()[:4]
-    return {"text": " ".join(text.upper().split()[:6]) or "*WATCH*", "style": style if style in STYLES else "curiosity",
+    return {"text": " ".join(text.upper().split()[:14]) or "*WATCH*", "style": style if style in STYLES else "curiosity",
             "masthead": mast[0][:10] if mast else "", "year": year if year.isdigit() else "", "key": str(key),
             "tag": plan.get("_badge") or {"long": "FULL MOVIE RECAP", "recap": "EXPLAINED", "edit": "BEST SCENE"}.get(kind, "")}
 
