@@ -115,7 +115,6 @@ formats:                       # the film decides how its video is told (pipelin
     audio: {music_tracks: [Hard Boiled, Hidden Agenda, I Knew a Guy]}
     captions: {highlight_colour: "&H0000B0FF&"}                       # orange
     title_banner: {style: strip}
-    short: {title_banner: {seconds: 4.5}}
   case_file:                   # a crime to solve: cool and exact
     badge: "CASE FILE"
     tts: {voice: en-US-ChristopherNeural, pitch: "-8Hz"}
@@ -124,7 +123,6 @@ formats:                       # the film decides how its video is told (pipelin
     captions: {highlight: false, uppercase: false, words_per_line: 4, max_chars: 20, size: 84}
     video: {grade: "eq=contrast=1.15,colorbalance=bs=0.10:bm=0.06:rm=-0.04"}         # cold blue
     title_banner: {style: strip}
-    short: {title_banner: {seconds: 4.5}}
   survival:                    # trapped or hunted: urgent, fast
     badge: "NO WAY OUT"
     tts: {voice: en-US-GuyNeural, pitch: "-6Hz"}
@@ -133,7 +131,6 @@ formats:                       # the film decides how its video is told (pipelin
     captions: {highlight_colour: "&H00303BFF&", words_per_line: 2, size: 108}         # red
     video: {grade: "eq=contrast=1.2:brightness=-0.02,colorbalance=gs=0.05:gm=0.04:rm=-0.05"}   # sickly green
     title_banner: {style: box}
-    short: {title_banner: {seconds: 3.5}}
   confession:                  # the main character tells it: intimate, slow
     badge: "MY CONFESSION"
     tts: {voice: en-US-SteffanNeural, pitch: "-8Hz"}
@@ -143,7 +140,6 @@ formats:                       # the film decides how its video is told (pipelin
     captions: {highlight: false, uppercase: false, words_per_line: 4, max_chars: 20, size: 80, pop: false}
     video: {grade: "colorbalance=rs=0.09:rm=0.07:bs=-0.09:bm=-0.07"}                  # sepia
     title_banner: {style: box}
-    short: {title_banner: {seconds: 4}}
   dilemma:                     # what would you do: the question stays on screen
     badge: "WHAT WOULD YOU DO?"
     tts: {voice: en-US-EmmaMultilingualNeural, pitch: "-4Hz"}
@@ -157,14 +153,12 @@ formats:                       # the film decides how its video is told (pipelin
     captions: {highlight_colour: "&H00303BFF&"}                       # red
     video: {grade: "eq=contrast=1.28:brightness=-0.03"}               # hard black and white
     title_banner: {style: box}
-    short: {title_banner: {seconds: 4}}
   banter:                      # the film's own talk does the work: light
     badge: "BEST LINES"
     tts: {voice: en-US-RogerNeural, pitch: "+0Hz"}
     pace: 4
     audio: {music_tracks: [Bass Walker, Backbay Lounge, George Street Shuffle]}
     captions: {highlight_colour: "&H0014FF39&"}                       # green
-    short: {title_banner: {seconds: 4}}
   edits:                       # scene edits (these override the edit: section)
     pov: {}
     quote:
