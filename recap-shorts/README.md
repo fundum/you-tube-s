@@ -31,7 +31,7 @@ python run.py make <identifier> --rights-checked
 python run.py next --upload              # next film in films.txt
 python run.py local my_footage.mp4 --title "My Film"
 ```
-Settings are in `config.yaml`. Drop royalty-free tracks in `music/` to get background music.
+Settings are in `config.yaml`. Each format names its own music tracks; tracks in `music/` are used when those are missing.
 
 ## Fully automatic on GitHub Actions
 `.github/workflows/recap.yml` runs twice a day (and on demand from the Actions tab):
@@ -50,6 +50,19 @@ Repository secrets (Settings → Secrets and variables → Actions):
 The same `YOUTUBE_TOKEN_JSON` used by other upload workflows on the channel works here, but a token made for
 uploads only can't post comments; make a new one with the `auth` command above and update it in both repositories.
 
+## Every video gets its own format
+The film's story decides how its video is told (`pipeline/formats.py`; look and sound under `formats:` in `config.yaml`).
+Recaps: story, mistakes, case_file, survival, confession, dilemma, villain, banter.
+Scene edits: pov, quote, question, face_off, slow_burn.
+Each has its own structure, opening, ending, voice, pace, music, captions, colour and title. The formats of the last
+`formats.no_repeat` uploads of the same kind are off the menu. The format is saved with each upload in `uploads.json`.
+
+## Thumbnails
+Gemini picks the words, one of four styles (curiosity, face, editorial, magazine), the best film frame and what to
+circle; `pipeline/thumbs.py` draws it. When no frame scores `thumbnail.min_score`, the film's poster is used instead,
+but only a public-domain or CC0 one from Wikimedia Commons (`pipeline/poster.py`). If Gemini can't be reached,
+sharpness and face detection choose the frame.
+
 ## Full-recap comments on Shorts
 A film's Shorts go up the day before its full recap (made in `fundum/youtube_videos`). After each
 `python run.py long --upload`, every Short whose film now has a full recap gets a comment with that recap's name
@@ -58,5 +71,7 @@ and link. Posted comments are logged in `comments.json` next to the long-video r
 To block a film, add a line `identifier<TAB>skipped<TAB>reason` to `done.txt`.
 
 ## Notes
+Automatic runs only choose films that are also on Wikipedia's sourced list of US public-domain films
+(`pipeline/pdlist.py`). Films you add to `films.txt` yourself are not checked against it.
 Prefer talkies (silent films have no dialogue to hook with). Check copyright yourself — not
 everything on archive.org is public domain. Review each Short before making it public.

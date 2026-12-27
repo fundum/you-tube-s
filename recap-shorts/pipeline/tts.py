@@ -1,5 +1,6 @@
 """Narration audio + word timings."""
 import asyncio
+import re
 import time
 from pathlib import Path
 
@@ -18,6 +19,19 @@ async def _edge(text, mp3_path, voice, rate, pitch):
             elif chunk["type"] == "WordBoundary":
                 start = chunk["offset"] / 1e7
                 words.append({"start": start, "end": start + chunk["duration"] / 1e7, "word": chunk["text"]})
+    return words
+
+
+def _as_written(words, text):
+    """The voice service returns bare words; give them back the script's capitals and punctuation, so captions read
+    properly and break at the end of a sentence."""
+    norm = lambda t: re.sub(r"[^a-z0-9]", "", t.lower())
+    toks, k = text.split(), 0
+    for w in words:
+        for j in range(k, min(k + 4, len(toks))):
+            if norm(w["word"]) and norm(toks[j]) == norm(w["word"]):
+                w["word"], k = toks[j].strip("*\"“”"), j + 1
+                break
     return words
 
 
@@ -52,7 +66,7 @@ def synthesize(text, out_wav, cfg):
         for voice in voices:                        # the service drops connections now and then: retry
             for attempt in range(4):
                 try:
-                    words = asyncio.run(_edge(text, mp3, voice, t["rate"], t["pitch"]))
+                    words = _as_written(asyncio.run(_edge(text, mp3, voice, t["rate"], t["pitch"])), text)
                     af = ["-af", POLISH] if t.get("polish") else []
                     run(["ffmpeg", "-y", "-i", str(mp3), *af, "-ar", "48000", "-ac", "2", str(out_wav)])
                     last = None

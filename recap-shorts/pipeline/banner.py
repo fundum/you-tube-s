@@ -40,8 +40,26 @@ def _tokens(text):
     return out
 
 
-def title_banner(text, out, canvas_w, palette, box_w=None, max_size=88, max_lines=2, pad=30):
-    """Transparent PNG canvas_w wide holding the centred colour box; returns (path, height)."""
+def label_tag(text, out, canvas_w, palette, size=58, left=None):
+    """Transparent PNG canvas_w wide holding one small tag, e.g. "MISTAKE 2"; returns (path, height).
+    Centred, or starting `left` pixels from the left edge."""
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype(str(ROOT / "fonts" / "Montserrat-Black.ttf"), size)
+    w = ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength(text, font=f)
+    box_w = min(canvas_w - 40, int(w + size * 1.2))
+    path, h = title_banner(text, out, canvas_w, (palette[0], palette[1], palette[1]), box_w=box_w, max_size=size,
+                           max_lines=1, pad=int(size * 0.4))
+    if left is not None:
+        with Image.open(path) as im:
+            tag, moved = im.crop(((canvas_w - box_w) // 2, 0, canvas_w, h)), Image.new("RGBA", (canvas_w, h), (0, 0, 0, 0))
+        moved.paste(tag, (left, 0))
+        moved.save(path)
+    return path, h
+
+
+def title_banner(text, out, canvas_w, palette, box_w=None, max_size=88, max_lines=2, pad=30, style="box"):
+    """Transparent PNG canvas_w wide holding the centred title; returns (path, height).
+    style: box (rounded colour box) | strip (colour band across the whole frame) | plain (outlined words, no box)."""
     from PIL import Image, ImageDraw, ImageFont
     box_bg, fg, accent = palette
     box_w = box_w or int(canvas_w * 0.92)
@@ -68,14 +86,22 @@ def title_banner(text, out, canvas_w, palette, box_w=None, max_size=88, max_line
     img = Image.new("RGBA", (canvas_w, box_h + shadow), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     x0 = (canvas_w - box_w) // 2
-    d.rounded_rectangle([x0 + 6, shadow, x0 + box_w + 6, box_h + shadow - 1], radius=26, fill=(0, 0, 0, 150))
-    d.rounded_rectangle([x0, 0, x0 + box_w, box_h - 1], radius=26, fill=box_bg)
+    stroke = 0
+    if style == "plain":
+        stroke = max(4, size // 11)
+        bright = next((c for c in (accent, box_bg) if c.upper() not in ("#FFFFFF", "#000000", "#111111", "#C2007A")), "#FFE600")
+        fg, accent = "#FFFFFF", bright
+    elif style == "strip":
+        d.rectangle([0, 0, canvas_w, box_h - 1], fill=box_bg)
+    else:
+        d.rounded_rectangle([x0 + 6, shadow, x0 + box_w + 6, box_h + shadow - 1], radius=26, fill=(0, 0, 0, 150))
+        d.rounded_rectangle([x0, 0, x0 + box_w, box_h - 1], radius=26, fill=box_bg)
     y = pad - int(size * 0.06)
     for line in lines:
         line_w = sum(w for _, _, w in line) + space * (len(line) - 1)
         x = (canvas_w - line_w) / 2
         for word, acc, w in line:
-            d.text((x, y), word, font=f, fill=accent if acc else fg)
+            d.text((x, y), word, font=f, fill=accent if acc else fg, stroke_width=stroke, stroke_fill="black")
             x += w + space
         y += lh
     img.save(out)

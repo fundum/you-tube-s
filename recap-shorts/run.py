@@ -38,11 +38,12 @@ def save_transcript(ident, transcript):
 
 
 
-def add_thumbnail(film, info, plan, out, kind):
+def add_thumbnail(film, info, plan, out, kind, meta, cfg):
     """Designed thumbnail for the upload (falls back to a plain frame if anything goes wrong)."""
     try:
         from pipeline.thumbs import make_thumbnail
-        plan["_thumbnail"] = str(make_thumbnail(film, info["duration"], plan, out.with_suffix(".jpg"), kind, out.stem))
+        plan["_thumbnail"] = str(make_thumbnail(film, info["duration"], plan, out.with_suffix(".jpg"), kind, out.stem,
+                                                meta, cfg))
         print(f"[thumb] {plan['_thumbnail']}")
     except Exception as e:
         print(f"[thumb] designed thumbnail failed ({e}); using a plain frame")
@@ -61,6 +62,7 @@ def build(meta, cfg, do_upload=False, force=False, strict=False):
     """strict (auto mode): raise SkipFilm for silent films or films with too little dialogue."""
     from pipeline.assemble import assemble
     from pipeline.fetch import SkipFilm
+    from pipeline.formats import styled
     from pipeline.plan import make_plan
     from pipeline.transcribe import transcribe
 
@@ -79,11 +81,12 @@ def build(meta, cfg, do_upload=False, force=False, strict=False):
         raise SkipFilm(f"only {len(transcript)} lines of dialogue")
     save_transcript(meta["identifier"], transcript)
     plan = make_plan(meta, transcript, info["duration"], cfg)
+    cfg = styled(cfg, plan, "recap")
     out_dir = ROOT / cfg["outdir"]
     out_dir.mkdir(exist_ok=True)
     out = out_dir / f"{slug(meta['identifier'])}.mp4"
     assemble(film, info, plan, transcript, out, cfg, work)
-    add_thumbnail(film, info, plan, out, "recap")
+    add_thumbnail(film, info, plan, out, "recap", meta, cfg)
     write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
                                           "tags": plan["tags"], "source": meta["source_url"]})
     if do_upload:
@@ -215,6 +218,7 @@ def edit_candidates(cfg):
 def edit(cfg, do_upload, force, film=None):
     """Scene edit Short: one scene with cuts, music and neon captions, no narration."""
     from pipeline.edit import make_edit_plan, render_edit
+    from pipeline.formats import styled
     from pipeline.fetch import SkipFilm, fetch
     from pipeline.transcribe import transcribe
     if do_upload and cfg["upload"]["enabled"] and not force:
@@ -253,8 +257,9 @@ def edit(cfg, do_upload, force, film=None):
         out_dir.mkdir(exist_ok=True)
         out = out_dir / f"{slug(ident)}-edit.mp4"
         work = ROOT / cfg["workdir"] / ident
-        render_edit(meta["video_path"], info, plan, transcript, out, cfg, work)
-        add_thumbnail(meta["video_path"], info, plan, out, "edit")
+        look = styled(cfg, plan, "edit")
+        render_edit(meta["video_path"], info, plan, transcript, out, look, work)
+        add_thumbnail(meta["video_path"], info, plan, out, "edit", meta, cfg)
         write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],
                                               "tags": plan["tags"], "hook": plan["hook"], "clips": plan["clips"],
                                               "source": meta["source_url"]})
@@ -274,6 +279,7 @@ def edit(cfg, do_upload, force, film=None):
 def long_video(cfg, do_upload, force, film=None):
     """16:9 full-movie recap of the latest recap film (its transcript is saved), else of a new film."""
     from pipeline.fetch import SkipFilm, discover, fetch, norm_title
+    from pipeline.formats import styled
     from pipeline.longform import chapters, long_config, make_long_plan, records_dir, thumbnail
     from pipeline.assemble import assemble
     from pipeline.transcribe import transcribe
@@ -330,11 +336,12 @@ def long_video(cfg, do_upload, force, film=None):
         out_dir = ROOT / cfg["outdir"]
         out_dir.mkdir(exist_ok=True)
         out = out_dir / f"{slug(ident)}-long.mp4"
-        total = assemble(meta["video_path"], info, plan, transcript, out, cfg, ROOT / cfg["workdir"] / ident / "long")
+        look = styled(cfg, plan, "long")
+        total = assemble(meta["video_path"], info, plan, transcript, out, look, ROOT / cfg["workdir"] / ident / "long")
         ch = chapters(plan)
         if ch:
             plan["description"] = f"{plan.get('description', '').strip()}\n\n{ch}"
-        add_thumbnail(meta["video_path"], info, plan, out, "long")
+        add_thumbnail(meta["video_path"], info, plan, out, "long", meta, cfg)
         if not plan.get("_thumbnail"):
             plan["_thumbnail"] = str(thumbnail(meta["video_path"], info, plan, out.with_suffix(".jpg")))
         write_json(out.with_suffix(".json"), {"title": plan["title"], "description": plan["description"],

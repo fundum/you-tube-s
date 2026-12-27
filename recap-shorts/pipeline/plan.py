@@ -17,48 +17,60 @@ from .common import ROOT, read_json, write_json
 from .transcribe import compact
 
 SCHEMA = """{
+  "format": "the format you chose",
+  "format_reason": "why it suits this film, under 15 words",
+  "narrator": "male or female (only matters when a character narrates)",
   "title": "YouTube title, under 70 chars, ends with #Shorts",
   "hook": "ON-SCREEN TITLE, 4-8 WORDS, one or two *key* words in asterisks",
   "description": "2-3 sentences + credit line naming the film, year and that it is public domain",
   "tags": ["5-10 tags"],
   "lesson": "one-line takeaway from the film, under 18 words",
-  "segments": [
+{thumb}  "segments": [
     {"mode": "original_audio", "start": 0.0, "end": 0.0},
-    {"mode": "voiceover", "text": "one or two short sentences", "clips": [[start, end], [start, end]]},
-    {"mode": "original_audio", "start": 0.0, "end": 0.0},
-    {"mode": "voiceover", "text": "the lesson, spoken", "clips": [[start, end]]}
+    {"mode": "voiceover", "label": "", "text": "one or two short sentences", "clips": [[start, end], [start, end]]}
   ]
 }"""
 
-RULES = """You are the writer of a vertical movie-recap Short (YouTube Shorts / Reels).
-Format, in this order:
-1. HOOK — one "original_audio" segment of 8-20 s: the most gripping stretch of real dialogue in the film,
-   chosen so a viewer instantly wants to know what is going on. Start and end on sentence boundaries.
-2. RECAP — 6-12 "voiceover" segments. A deep, dramatic narrator tells the story in present tense,
-   plain words, short punchy sentences, each segment 1-2 sentences (8-30 words). Build tension.
-   For each, give 1-3 clips ([start, end] in seconds, 2-4 s each) from moments that match what is
-   being said — use dialogue timestamps to locate scenes; non-dialogue gaps are action/reaction shots.
-   Clips must move forward through the film mostly in order and never repeat.
-3. CLIFFHANGER — one "original_audio" segment of 6-15 s near the climax that stops before the
-   resolution, so viewers comment and look the film up. Do not reveal the ending.
-4. LESSON — one last short "voiceover" segment that says the "lesson": what we can learn from this film.
-   It can be a life lesson, a funny or sarcastic observation, or a quotable line, in under 18 words,
-   without spoiling the ending, e.g. "Lesson of the day: if a stranger offers you a ride at midnight,
-   walk." or "Moral of the story: never marry a man who keeps his late wife's portrait." Give it 1 clip.
-Total length about {target} s (narration speaks ~2.6 words per second).
-Write original narration in your own words; do not copy long lines from the film into narration.
-"hook" is the big title shown on screen for the whole Short: 4-8 words in capitals that create curiosity
-or tension without spoiling (e.g. "SHE MARRIED A *MURDERER*", "THE DEAD WILL NOT *STAY DEAD*"); wrap the
-one or two most dramatic words in *asterisks* so they light up in an accent colour.
-"title" must make people curious, not summarise the plot: a hook phrase, a twist, a question or a stake
-(e.g. "He Painted Her Portrait. Then He Killed Her #Shorts"). Never just the film's name.
-Every timestamp must exist in the transcript range (0 to {duration:.0f} s).
+RULES = """You write vertical movie-recap Shorts (YouTube Shorts / Reels). No two of our videos may feel the same:
+the film decides how its video is told. Read the transcript, choose the ONE format below that suits this film's
+story best, and follow it exactly.
+
+FORMATS
+{formats}
+
+BUILDING BLOCKS (the segments array, in playing order; the example shape below is not an order to copy)
+- "original_audio": a stretch of the film's real dialogue. Start and end on sentence boundaries. 25 s at most.
+- "voiceover": the narrator, in your own words: plain words, short punchy sentences, 1-2 sentences (8-30 words)
+  unless the format says otherwise, present tense. React and judge like a person with opinions, don't just list
+  events. Give each 1-3 clips ([start, end] in seconds, 2-4 s each unless the format says otherwise) from moments
+  that match what is being said: use dialogue timestamps to locate scenes; gaps between lines are action and
+  reaction shots. Clips move forward through the film mostly in order and never repeat.
+- "label": at most 4 words in capitals, shown on screen with that voiceover, only where the format asks for one.
+
+RULES
+- Total length about {target} s (narration speaks ~2.6 words per second).
+- Do not reveal the film's ending, so viewers comment and look the film up.
+- "lesson": what we can learn from this film: a life lesson, a funny or sarcastic observation, or a quotable line,
+  under 18 words. One voiceover must say it word for word, where it fits the format, in that format's voice.
+  Never start it with "Moral of the story" or "Lesson of the day".
+- Only say what the film shows. Never invent facts about the film, its makers or its characters, and do not copy
+  long lines of dialogue into the narration.
+- "hook" is the big title on screen: 4-8 words in capitals that create curiosity or tension without spoiling; wrap
+  the one or two most dramatic words in *asterisks* so they light up in an accent colour.
+- "title" must make people curious, not summarise the plot: a hook phrase, a twist, a question or a stake
+  (e.g. "He Painted Her Portrait. Then He Killed Her #Shorts"). Never just the film's name.
+{thumb_rules}
+{safe}
+- Every timestamp must exist in the transcript range (0 to {duration:.0f} s).{recent}
 Return ONLY JSON matching this shape:
 {schema}"""
 
 
-def build_prompt(meta, transcript, duration, target):
-    return (RULES.format(target=target, duration=duration, schema=SCHEMA)
+def build_prompt(meta, transcript, duration, target, avoid=(), titles=()):
+    from .formats import SAFE, menu, originality
+    from .thumbs import THUMB_FIELDS, THUMB_RULES
+    return (RULES.format(target=target, duration=duration, schema=SCHEMA.replace("{thumb}", THUMB_FIELDS),
+                         formats=menu("recap", avoid), recent=originality(titles), thumb_rules=THUMB_RULES, safe=SAFE)
             + f"\n\nFILM: {meta['title']} ({meta.get('year', '')}) — public domain, from {meta['source_url']}"
             + "\n\nTRANSCRIPT (seconds):\n" + compact(transcript))
 
@@ -76,18 +88,20 @@ def _says(text, lesson):
 
 
 def add_lesson(plan, duration, before_outro=False):
-    """Make sure the narrator speaks plan["lesson"]; if the model forgot, add a segment for it."""
+    """Make sure the narrator speaks plan["lesson"]; if the model forgot, add a segment for it
+    (before the last segment when the plan's format has an ending of its own)."""
     lesson = str(plan.get("lesson") or "").strip()
     plan["lesson"] = lesson
     segs = plan["segments"]
     if not lesson or any(s["mode"] == "voiceover" and _says(s["text"], lesson) for s in segs):
         return plan
-    spoken = lesson if re.match(r"(?i)(lesson|moral|takeaway)", lesson) else f"Lesson of the day: {lesson}"
+    spoken = lesson
     ref = segs[-1]
     a = ref["end"] - 3 if ref["mode"] == "original_audio" else ref["clips"][-1][0]
     seg = {"mode": "voiceover", "text": spoken, "clips": [[max(0.0, a), min(duration, a + 3)]]}
     vo = [i for i, s in enumerate(segs) if s["mode"] == "voiceover"]
-    segs.insert(vo[-1] if before_outro and vo else len(segs), seg)
+    own_ending = plan.get("format") not in (None, "story")
+    segs.insert(vo[-1] if before_outro and vo else len(segs) - 1 if own_ending else len(segs), seg)
     return plan
 
 
@@ -119,11 +133,20 @@ def validate(plan, duration, lesson_before_outro=False):
     return add_lesson(plan, duration, before_outro=lesson_before_outro)
 
 
-class TooShort(ValueError):
-    """The plan is valid but well under the target length (kept as a fallback, asked again)."""
-    def __init__(self, msg, plan, seconds):
+class WeakPlan(ValueError):
+    """The plan can be rendered but isn't good enough yet: asked again, and kept as a fallback so a video is
+    never lost. usable: good enough to stop trying other models."""
+    def __init__(self, msg, plan, seconds, usable=True):
         super().__init__(msg)
-        self.plan, self.seconds = plan, seconds
+        self.plan, self.seconds, self.usable = plan, seconds, usable
+
+
+def check_format(plan, kind, avoid, seconds):
+    from .formats import problem
+    why = problem(plan, kind, avoid)
+    if why:
+        raise WeakPlan(why, plan, seconds)
+    return plan
 
 
 def estimate_seconds(plan):
@@ -140,8 +163,8 @@ def estimate_seconds(plan):
 def check_length(plan, target, share=0.6):
     est = estimate_seconds(plan)
     if est < target * share:
-        raise TooShort(f"the plan is only about {est:.0f} s long but must be about {target:.0f} s: add more "
-                       f"voiceover segments and make each one fuller, keeping every rule", plan, est)
+        raise WeakPlan(f"the plan is only about {est:.0f} s long but must be about {target:.0f} s: add more "
+                       f"segments and make each one fuller, keeping every rule", plan, est, est >= target * 0.5)
     return plan
 
 
@@ -176,7 +199,7 @@ def _discover_flash(client):
 def _ask_gemini(prompt, duration, cfg, check=None):
     target = float(cfg["plan"].get("target_seconds", 90))
     check = check or (lambda plan: check_length(validate(plan, duration), target))
-    fallback = None                                   # the longest too-short plan, used if nothing better comes
+    fallback = None                                   # the best weak plan, used if nothing better comes
     from google import genai
     from google.genai import types
 
@@ -198,13 +221,13 @@ def _ask_gemini(prompt, duration, cfg, check=None):
                         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8,
                                                            max_output_tokens=p.get("max_tokens", 4000) * 2))
                     return check(_extract_json(resp.text or ""))
-                except TooShort as e:
+                except WeakPlan as e:
                     print(f"[plan] {e}")
-                    if fallback is None or e.seconds > fallback.seconds:
+                    if fallback is None or (e.usable, e.seconds) > (fallback.usable, fallback.seconds):
                         fallback = e
                     if attempt == 2:
                         break
-                    ask = prompt + f"\n\nYour previous reply was too short: {e}. Return valid JSON only."
+                    ask = prompt + f"\n\nYour previous reply was not good enough: {e}. Return valid JSON only."
                 except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:   # bad JSON: ask again
                     last_err = e
                     ask = prompt + f"\n\nYour previous reply was invalid ({e}). Return valid JSON only."
@@ -221,11 +244,11 @@ def _ask_gemini(prompt, duration, cfg, check=None):
                 if extra:
                     print(f"[plan] trying discovered models: {', '.join(extra)}")
                     models += extra
-            if fallback is not None and fallback.seconds >= target * 0.5:
-                print(f"[plan] using the longest plan so far (~{fallback.seconds:.0f} s)")
+            if fallback is not None and fallback.usable:
+                print(f"[plan] using the best plan so far (~{fallback.seconds:.0f} s)")
                 return fallback.plan
     if fallback is not None:
-        print(f"[plan] using the longest plan so far (~{fallback.seconds:.0f} s)")
+        print(f"[plan] using the best plan so far (~{fallback.seconds:.0f} s)")
         return fallback.plan
     raise RuntimeError(f"All Gemini keys/models failed. Last error: {last_err}")
 
@@ -253,9 +276,16 @@ def make_plan(meta, transcript, duration, cfg):
         print(f"[plan] using {plan_path.relative_to(ROOT)}")
         return validate(read_json(plan_path), duration)
 
-    prompt = build_prompt(meta, transcript, duration, cfg["plan"]["target_seconds"])
+    from .formats import recent, recent_titles
+    from .upload import UPLOAD_LOG
+    avoid, target = recent("recap", UPLOAD_LOG, cfg), float(cfg["plan"]["target_seconds"])
+    print(f"[plan] formats not to repeat: {', '.join(avoid) or 'none'}")
+    prompt = build_prompt(meta, transcript, duration, cfg["plan"]["target_seconds"], avoid, recent_titles(UPLOAD_LOG))
     if _gemini_keys():
-        plan = _ask_gemini(prompt, duration, cfg)
+        def check(p):
+            p = check_length(validate(p, duration), target)
+            return check_format(p, "recap", avoid, estimate_seconds(p))
+        plan = _ask_gemini(prompt, duration, cfg, check=check)
     elif os.environ.get("ANTHROPIC_API_KEY"):
         plan = _ask_claude(prompt, duration, cfg)
     else:

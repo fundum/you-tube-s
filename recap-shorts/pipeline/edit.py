@@ -1,8 +1,8 @@
-"""Cinematic "POV" scene edit: one gripping scene from the film, no narration.
+"""Cinematic scene edit: one gripping scene from the film, no narration.
 
-Layout (1080x1920): black background, white hook banner ("POV: ..."), the scene cropped to 4:5 (or 1:1 for
-low-resolution films) with a cinematic grade, glowing word-by-word captions of the real dialogue, and a dark
-music track (slowed + reverb) under the original dialogue.
+The scene decides the format (formats.py: POV, famous quote, question, face-off, slow burn), and the format sets the
+hook, the cutting and the look (config.yaml, formats.edits): banner above the footage or words over a full-height
+picture, 4:5, 1:1 or 9:16 crop, colour grade, caption glow and the music under the original dialogue.
 """
 import json
 import os
@@ -16,16 +16,23 @@ from .transcribe import compact, words_in_range
 RULES = """You edit viral cinematic movie-scene Shorts (no narration: the film's own dialogue carries it).
 From the transcript, choose ONE scene. If you know this film, pick its most famous, most quoted or most
 talked-about scene (the one fans clip and share); otherwise the most gripping one: tense, shocking,
-mysterious or darkly funny. It must be understandable without context. Return it as 2-6 cuts in film order, each 3-15 s, together {lo}-{hi} s,
-all inside one stretch of at most 5 minutes so it plays as one scene. Start on a strong line, cut out
-dead air between lines, and end on a punch line or cliffhanger. Never reveal the film's ending.
+mysterious or darkly funny. It must be understandable without context. Then choose the ONE format that suits that scene
+best, and follow it exactly; our videos must not all look the same:
+{formats}
+Return the scene as cuts in film order, together {lo}-{hi} s, all inside one stretch of at most 5 minutes so it plays
+as one scene. Start on a strong line, cut out dead air between lines (except in a slow burn), and end on a punch line
+or cliffhanger. Never reveal the film's ending.{recent}
 Also write:
-- "hook": a POV-style banner line, max 9 words, e.g. "POV: YOU JUST PICKED UP THE WRONG HITCHHIKER"
+- "format": the format you chose; "format_reason": why it suits this scene, under 15 words
+- "hook": the on-screen line, written the way the format says
 - "title": under 70 characters including a trailing " #Shorts"
 - "description": 1-2 sentences + a credit line naming the film, year and that it is public domain
 - "tags": 5-10 tags
+{thumb_rules}
+{safe}
 Timestamps must lie between 0 and {duration:.0f} s. Return ONLY JSON:
-{{"hook": "...", "title": "...", "description": "...", "tags": ["..."], "clips": [[start, end], ...]}}
+{{"format": "...", "format_reason": "...", "hook": "...", "title": "...", "description": "...", "tags": ["..."],
+{thumb}  "clips": [[start, end], ...]}}
 
 FILM: {title} ({year}) — public domain, from {url}
 
@@ -61,14 +68,28 @@ def check_plan(p, duration, lo=20, hi=58):
     return p
 
 
+def _spoken(line, clips, transcript):
+    """Is this line really said in these clips? (a quote on screen must be a real quote)"""
+    norm = lambda t: " ".join(re.sub(r"[^a-z0-9 ]", "", t.lower().replace("-", " ")).split())
+    said = " ".join(w["word"] for a, b in clips for w in words_in_range(transcript, a, b))
+    return norm(line) in norm(said)
+
+
 def make_edit_plan(meta, transcript, duration, cfg):
-    from .plan import _ask_gemini, _gemini_keys
+    from .formats import SAFE, menu, originality, recent, recent_titles
+    from .plan import WeakPlan, _ask_gemini, _gemini_keys, check_format
+    from .thumbs import THUMB_FIELDS, THUMB_RULES
+    from .upload import UPLOAD_LOG
     e = cfg.get("edit", {})
     path = ROOT / "plans" / f"{meta['identifier']}.edit.json"
     if path.exists():
         print(f"[edit] using {path.relative_to(ROOT)}")
         return check_plan(read_json(path), duration, e.get("min_seconds", 20), e.get("max_seconds", 58))
+    avoid = recent("edit", UPLOAD_LOG, cfg)
+    print(f"[edit] formats not to repeat: {', '.join(avoid) or 'none'}")
     prompt = RULES.format(lo=e.get("min_seconds", 20) + 10, hi=e.get("max_seconds", 58) - 3, duration=duration,
+                          formats=menu("edit", avoid), recent=originality(recent_titles(UPLOAD_LOG)),
+                          thumb=THUMB_FIELDS, thumb_rules=THUMB_RULES, safe=SAFE,
                           title=meta["title"], year=meta.get("year", ""), url=meta["source_url"],
                           transcript=compact(transcript))
     if not _gemini_keys():
@@ -77,8 +98,15 @@ def make_edit_plan(meta, transcript, duration, cfg):
         p.write_text(prompt, encoding="utf-8")
         raise SystemExit(f"No GEMINI_API_KEY_1. Prompt saved to {p.relative_to(ROOT)}; save the JSON reply as "
                          f"plans/{meta['identifier']}.edit.json and run again.")
-    plan = _ask_gemini(prompt, duration, cfg, check=lambda p: check_plan(
-        p, duration, e.get("min_seconds", 20), e.get("max_seconds", 58)))
+
+    def check(p):
+        p = check_plan(p, duration, e.get("min_seconds", 20), e.get("max_seconds", 58))
+        seconds = sum(b - a for a, b in p["clips"])
+        check_format(p, "edit", avoid, seconds)
+        if p["format"] == "quote" and not _spoken(p["hook"], p["clips"], transcript):
+            raise WeakPlan("the hook is not said in your clips: copy a line exactly from the transcript", p, seconds)
+        return p
+    plan = _ask_gemini(prompt, duration, cfg, check=check)
     write_json(path, plan)
     return plan
 
@@ -122,7 +150,9 @@ def layout(info, cfg):
     W, H = cfg["video"]["width"], cfg["video"]["height"]
     e = cfg.get("edit", {})
     aspect = e.get("aspect", "auto")
-    if aspect == "auto":
+    if aspect == "9:16" and info["height"] >= 720:       # full-height picture, the words lie over it
+        return W, H, 170, 0, e.get("banner_height", 300)
+    if aspect in ("auto", "9:16"):
         aspect = "4:5" if info["height"] >= 720 else "1:1"
     fw, fh = (W, W * 5 // 4) if aspect == "4:5" else (W, W)
     bh = e.get("banner_height", 300)
@@ -138,10 +168,28 @@ def _ts(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
+def hook_png(plan, out, cfg, key, width, height):
+    """The hook in the format's style: white banner, or a colour box / outlined words on transparent."""
+    style = cfg.get("edit", {}).get("banner_style", "white")
+    text = f'"{plan["hook"]}"' if plan.get("format") == "quote" else plan["hook"]
+    if style == "white":
+        return banner_png(text, out, width, height)
+    from PIL import Image
+    from .banner import palette_for, title_banner
+    png, h = title_banner(text, Path(out).with_suffix(".title.png"), width, palette_for(key), max_size=92,
+                          max_lines=3, style=style)
+    canvas = Image.new("RGBA", (width, max(height, h)), (0, 0, 0, 0))
+    with Image.open(png) as im:
+        canvas.paste(im, (0, (canvas.height - h) // 2))
+    canvas.save(out)
+    return out
+
+
 def neon_ass(words, out, cfg, y):
     """1-3 word chunks, bold italic caps; each chunk glows in the next neon colour, spoken word lit."""
     W, H = cfg["video"]["width"], cfg["video"]["height"]
     size = cfg.get("edit", {}).get("caption_size", 78)
+    glow_colours = cfg.get("edit", {}).get("glow") or GLOW
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -170,7 +218,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     pos = f"\\pos({W // 2},{y})"
     lines = []
     for ci, ch in enumerate(chunks):
-        col = GLOW[ci % len(GLOW)]
+        col = glow_colours[ci % len(glow_colours)]
         end_all = min(chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else ch[-1]["end"] + 0.4, ch[-1]["end"] + 0.7)
         toks = [re.sub(r"[.,;:]+$", "", w["word"]) for w in ch]
         for wi, w in enumerate(ch):
@@ -200,7 +248,7 @@ def render_edit(film, info, plan, transcript, out_path, cfg, workdir):
     clips = plan["clips"]
 
     colour = _colourize(film, info, clips, cfg, tmp)
-    banner = banner_png(plan["hook"], tmp / "banner.png", W, bh)
+    banner = hook_png(plan, tmp / "banner.png", cfg, Path(out_path).stem, W, bh)
 
     # captions: dialogue words of every clip, shifted onto the edit's timeline
     words, t0 = [], 0.0
@@ -209,7 +257,7 @@ def render_edit(film, info, plan, transcript, out_path, cfg, workdir):
             words.append({"start": w["start"] + t0, "end": w["end"] + t0, "word": w["word"]})
         t0 += b - a
     total = t0
-    ass = neon_ass(words, tmp / "captions.ass", cfg, foot_y + int(fh * 0.84))
+    ass = neon_ass(words, tmp / "captions.ass", cfg, foot_y + int(fh * (0.72 if fh == H else 0.84)))
 
     target = fw / fh
     grade = e.get("grade", "eq=contrast=1.18:saturation=1.22,unsharp=5:5:1.0")
@@ -236,8 +284,8 @@ def render_edit(film, info, plan, transcript, out_path, cfg, workdir):
     k = len(clips)
     inputs += ["-loop", "1", "-i", str(banner)]
     graph = "".join(parts) + "".join(f"[v{i}][a{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=1[cv][ca];"
-    graph += (f"color=black:s={W}x{H}:r={fps}:d={total:.3f}[bg];[bg][{k}:v]overlay=0:{banner_y}:shortest=1[b1];"
-              f"[b1][cv]overlay=0:{foot_y}:eof_action=pass[b2];"
+    graph += (f"color=black:s={W}x{H}:r={fps}:d={total:.3f}[bg];[bg][cv]overlay=0:{foot_y}:eof_action=pass[b1];"
+              f"[b1][{k}:v]overlay=0:{banner_y}:shortest=1[b2];"
               f"[b2]subtitles='{_filter_path(ass)}':fontsdir='{_filter_path(ROOT / 'fonts')}'[vout];")
 
     from .music import pick_track

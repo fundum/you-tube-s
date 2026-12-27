@@ -57,7 +57,8 @@ def norm_title(title):
     return re.sub(r"[^a-z0-9]+", "", t)
 
 
-BAD_WORDS = ("trailer", "ipod", "colorized", "4k", "60fps", "double feature", "analysis", "excerpt",
+BAD_WORDS = ("criterion", "remaster", "restored", "restoration",       # new restorations can carry their own copyright
+             "trailer", "ipod", "colorized", "4k", "60fps", "double feature", "analysis", "excerpt",
              "silent", "documentary", "cartoon", "serial", "chapter", "episode", "newsreel", "festival",
              "compilation", "collection", "nazi", "camps", "nudist", "sex", "madness", "propaganda", "war_department",
              "burlesque", "striptease", "teaserama", "pin-up", "que viva")
@@ -126,10 +127,11 @@ def _subjects(r):
 
 
 def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), ranking="imdb",
-             min_votes=1000, pool=600, pd_bonus=0.4, **_):
-    """Public-domain-licensed feature films not done yet, best first.
+             min_votes=1000, pool=600, **_):
+    """Public-domain feature films not done yet, best first.
 
-    Films on Wikipedia's US public-domain list (a second rights check) get +pd_bonus on their score.
+    Uploaders set the Internet Archive's licence labels and get them wrong (The Killing, 1956, was labelled public
+    domain but MGM owns it), so a film is only used when Wikipedia's sourced US public-domain list has it too.
     Ranking "imdb": every candidate is matched to IMDb and ranked by IMDb's weighted rating (rating and
     number of votes together); films IMDb doesn't know, or with fewer than `min_votes` votes, are dropped.
     Ranking "popular": Internet Archive downloads. Either way, films in `genres` (IMDb genres Horror,
@@ -179,10 +181,9 @@ def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), 
         in_genre = in_genre and not scifi
         r["pd_listed"] = pdlist.listed(pd_films, r.get("title", ""), r.get("year", ""))
         r["needs_listing"] = rights_status(r) != "public-domain"
-        if r["needs_listing"] and not r["pd_listed"]:
-            continue                                     # unlabelled and unconfirmed: never used
-        bonus = pd_bonus if r["pd_listed"] else 0.0       # Wikipedia-confirmed films get a head start
-        ranked.append(((in_genre, color == "prefer" and is_colour, score + bonus), r))
+        if not r["pd_listed"]:
+            continue                                     # only the uploader says so: never used
+        ranked.append(((in_genre, color == "prefer" and is_colour, score), r))
     ranked.sort(key=lambda x: x[0], reverse=True)
     return [r for _, r in ranked]
 

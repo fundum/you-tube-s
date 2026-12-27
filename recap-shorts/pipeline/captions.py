@@ -36,7 +36,7 @@ def _chunks(words, max_words, max_chars):
     return out
 
 
-def write_ass(words, out_path, cfg, lowercase=False, y=None):
+def write_ass(words, out_path, cfg, y=None):
     """y = vertical centre of the captions in pixels (default: captions.position of the frame height)."""
     c, v = cfg["captions"], cfg["video"]
     W, H = v["width"], v["height"]
@@ -63,8 +63,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     chunks = _chunks(words, max(1, c["words_per_line"]), c.get("max_chars", 16))
     for ci, chunk in enumerate(chunks):
         toks = [_clean(w["word"], upper) for w in chunk]
-        if not upper and lowercase:
-            toks = [t.lower() for t in toks]
         chunk_end = chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else chunk[-1]["end"] + 0.3
         chunk_end = min(chunk_end, chunk[-1]["end"] + 0.6)
         if not c["highlight"]:
