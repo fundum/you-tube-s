@@ -164,7 +164,7 @@ def thumbnail(film, info, plan, out):
     for y in range(img.height):                        # darker towards the bottom, where the words go
         d.line([(0, y), (img.width, y)], fill=int(200 * max(0.0, (y / img.height - 0.35) / 0.65)))
     img = Image.composite(Image.new("RGB", img.size, "black"), img, shade.filter(ImageFilter.GaussianBlur(8)))
-    words = (plan.get("thumbnail_text") or plan["title"]).upper().split()[:6]
+    words = (plan.get("thumbnail_text") or plan["title"]).replace("*", "").upper().split()[:14]
     font_path = str(ROOT / "fonts" / "Montserrat-Black.ttf")
     d = ImageDraw.Draw(img)
     for size in range(150, 50, -6):                    # biggest size that fits in two lines
