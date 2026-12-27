@@ -119,13 +119,13 @@ EDIT = {
     "pov": ("the viewer can imagine being the person in the scene",
             'cuts of 3-15 s; "hook" is a line starting with "POV: YOU ...", max 9 words'),
     "quote": ("the scene is remembered for one line",
-              'cuts of 3-15 s, ending on that line; "hook" is the line itself, copied exactly from the transcript, max 9 words'),
+              'cuts of 3-15 s, ending on that line; "hook" is the line itself, copied exactly from the transcript, 5-10 words. Pick a line that shocks somebody who knows nothing about the film; not a bare statement like "HE IS DEAD"'),
     "question": ("someone has to decide something, or nobody would believe them",
                  'cuts of 3-15 s, stopping before the answer; "hook" is a question to the viewer ending in "?", max 9 words'),
     "face_off": ("two people clash: an argument, an interrogation, a threat",
                  'fast cuts of 2-6 s, 5-8 of them, going back and forth; "hook" names both sides with VS ("THE CLERK VS HIS WIFE")'),
     "slow_burn": ("the dread, silence or tenderness between the words is what works",
-                  'only 1-3 long takes of 8-25 s; "hook" is a quiet teaser of 2-5 words'),
+                  'only 1-3 long takes of 8-25 s; "hook" is 5-9 words saying who is in danger or what is wrong, without the answer ("HE HAS NO IDEA SHE KNOWS")'),
 }
 
 
@@ -220,6 +220,8 @@ def _edit_problem(plan, fmt):
     hook = plan["hook"]
     if (fmt == "pov") != hook.startswith("POV"):
         return 'only the "pov" format has a hook starting with "POV:"'
+    if fmt in ("quote", "slow_burn") and len(hook.split()) < 5:
+        return f'the hook of the "{fmt}" format is too short to stop a viewer: use at least 5 words'
     if fmt == "question" and not hook.endswith("?"):
         return 'the hook of the "question" format must end with "?"'
     if fmt == "face_off" and not re.search(r"\bVS\b", hook):
