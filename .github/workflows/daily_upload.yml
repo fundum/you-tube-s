@@ -153,6 +153,13 @@ jobs:
           key: music-${{ hashFiles('recap-shorts/config.yaml') }}
           restore-keys: music-
 
+      - name: Films downloaded ahead of time
+        uses: actions/cache@v4
+        with:
+          path: recap-shorts/films
+          key: films-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: films-
+
       - name: Make and upload the Short
         env:
           KIND: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 4 * * *' && 'edit' || 'recap') || inputs.short || 'auto' }}
@@ -184,6 +191,11 @@ jobs:
             git pull --rebase --autostash
             git push
           fi
+
+      - name: Download the next films
+        continue-on-error: true
+        timeout-minutes: 45
+        run: python run.py prefetch
 
       - name: Keep the Short for 7 days
         if: always()

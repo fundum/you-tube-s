@@ -4,7 +4,8 @@ from pathlib import Path
 
 import internetarchive as ia
 
-from .common import read_json, write_json
+from .common import ROOT, load_config, read_json, write_json
+from .download import best_file, download
 
 PD_HINTS = ("publicdomain", "/mark/1.0", "/zero/1.0")
 OK_CC = ("/by/", "/by-sa/")          # CC licences that allow derivative works (ND/NC do not fit a monetised recap)
@@ -188,12 +189,19 @@ def discover(done_ids, done_titles, years=(1930, 1975), color="any", genres=(), 
     return [r for _, r in ranked]
 
 
-def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0):
+def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0, patient=True):
+    """The film's file and details. patient=False: raises SlowDownload instead of waiting for a very slow server."""
+    opts = load_config().get("download") or {}
     out_dir = Path(workdir) / identifier
+    early = ROOT / "films" / identifier               # downloaded ahead of time (run.py prefetch)
+    if early.exists():
+        out_dir = early
     meta_path = out_dir / "meta.json"
     if meta_path.exists():
         meta = read_json(meta_path)
-        if Path(meta["video_path"]).exists():
+        video = out_dir / Path(meta["video_path"]).name
+        if video.exists():
+            meta["video_path"] = str(video)
             return meta
 
     item = ia.get_item(identifier)
@@ -215,8 +223,7 @@ def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0):
         files = [f for f in item.files if f["name"].lower().endswith(".mp4")]
     if not files:
         raise SkipFilm("No MP4 file in this item.")
-    rank = {fmt: i for i, fmt in enumerate(VIDEO_FORMATS)}
-    best = sorted(files, key=lambda f: (rank.get(f.get("format"), 99), -int(f.get("size", 0) or 0)))[0]
+    best = best_file(files, _seconds, float(opts.get("max_mb", 800)))
     length = _seconds(best.get("length"))
     if min_minutes and length and length < min_minutes * 60:
         raise SkipFilm(f"Only {length / 60:.0f} min long — not a feature film.")
@@ -224,7 +231,9 @@ def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0):
         raise SkipFilm("Video file over 3 GB — too big for a CI runner.")
     print(f"[fetch] downloading {best['name']} ({int(best.get('size', 0) or 0) / 1e6:.0f} MB)")
     out_dir.mkdir(parents=True, exist_ok=True)
-    item.download(files=[best["name"]], destdir=str(out_dir), no_directory=True, verbose=False, retries=5)
+    video = out_dir / Path(best["name"]).name
+    download(identifier, best["name"], video, int(best.get("size", 0) or 0),
+             None if patient else float(opts.get("max_minutes", 25)))
 
     srt = [f["name"] for f in item.files if f["name"].lower().endswith(".srt")]
     meta = {
@@ -234,7 +243,7 @@ def fetch(identifier, workdir, allow_unknown_rights=False, min_minutes=0):
         "rights": status,
         "licenseurl": md.get("licenseurl", ""),
         "source_url": f"https://archive.org/details/{identifier}",
-        "video_path": str(out_dir / best["name"]),
+        "video_path": str(video),
         "srt": srt,
     }
     write_json(meta_path, meta)

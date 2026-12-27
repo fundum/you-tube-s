@@ -13,6 +13,10 @@ auto:                    # "python run.py auto": films.txt first, then Internet 
   min_minutes: 55        # skip shorts/trailers
   max_tries: 4           # unusable films are marked skipped and the next one is tried
 
+download:
+  max_mb: 800            # largest copy of a film to pick when there is a choice (480p is plenty for these films)
+  max_minutes: 25        # a film that would need longer is put off and the next one is tried first
+
 colorize:                # black-and-white films get their Short's clips colourized (CPU, OpenCV DNN)
   enabled: false         # off: Shorts upload in the original black-and-white (faster)
   budget_minutes: 10     # all-or-nothing: if it can't finish in time, the Short stays black-and-white

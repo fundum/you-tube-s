@@ -145,14 +145,9 @@ def mark_done(ident, status, title=""):
         f.write(f"{ident}\t{status}\t{title}\n")
 
 
-def auto(cfg, do_upload, force):
-    """Unattended run: next film from films.txt, else discover one; skip unusable films."""
-    from pipeline.fetch import SkipFilm, discover, fetch
-    if do_upload and cfg["upload"]["enabled"] and not force:
-        from pipeline.upload import uploads_today
-        if uploads_today("recap") >= int(cfg["upload"].get("daily_limit", 2)):
-            print(f"[auto] daily upload limit reached ({uploads_today('recap')} recap today) — nothing to do")
-            return None
+def recap_candidates(cfg):
+    """The next films for a recap Short: films.txt first, else public-domain films not made yet."""
+    from pipeline.fetch import discover
     a = cfg.get("auto", {})
     done_ids, done_titles = read_done()
     ident, checked = next_in_queue()
@@ -165,14 +160,34 @@ def auto(cfg, do_upload, force):
                        + (f", IMDb {r['imdb']['rating']} from {r['imdb']['votes']:,} votes" if r.get("imdb") else "")
                        + (", no licence label but on Wikipedia's public-domain list" if r.get("needs_listing") else ""))
                       for r in found]
+    return candidates
+
+
+def auto(cfg, do_upload, force):
+    """Unattended run: next film from films.txt, else discover one; skip unusable films."""
+    from pipeline.download import SlowDownload
+    from pipeline.fetch import SkipFilm, fetch
+    if do_upload and cfg["upload"]["enabled"] and not force:
+        from pipeline.upload import uploads_today
+        if uploads_today("recap") >= int(cfg["upload"].get("daily_limit", 2)):
+            print(f"[auto] daily upload limit reached ({uploads_today('recap')} recap today) — nothing to do")
+            return None
+    a = cfg.get("auto", {})
+    candidates = recap_candidates(cfg)
     if not candidates:
         sys.exit("[auto] no usable film found")
-    for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
+    queue = [(*c, False) for c in candidates[: int(a.get("max_tries", 4))]]
+    for ident, checked, label, patient in queue:      # a film that downloads too slowly goes to the back of the queue
         print(f"[auto] trying {ident} ({label})")
         try:
             meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
-                         min_minutes=a.get("min_minutes", 55))
+                         min_minutes=a.get("min_minutes", 55), patient=patient)
             out = build(meta, cfg, do_upload, force, strict=True)
+        except SlowDownload as e:
+            print(f"[auto] {ident} is downloading too slowly ({e})")
+            if not patient:
+                queue.append((ident, checked, label, True))
+            continue
         except SkipFilm as e:
             print(f"[auto] skipping {ident}: {e}")
             mark_done(ident, "skipped", str(e)[:80])
@@ -219,6 +234,7 @@ def edit(cfg, do_upload, force, film=None):
     """Scene edit Short: one scene with cuts, music and neon captions, no narration."""
     from pipeline.edit import make_edit_plan, render_edit
     from pipeline.formats import styled
+    from pipeline.download import SlowDownload
     from pipeline.fetch import SkipFilm, fetch
     from pipeline.transcribe import transcribe
     if do_upload and cfg["upload"]["enabled"] and not force:
@@ -229,11 +245,12 @@ def edit(cfg, do_upload, force, film=None):
     a = cfg.get("auto", {})
     from pipeline.fetch import norm_title
     candidates = [(film, True, "chosen")] if film else edit_candidates(cfg)
-    for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
+    queue = [(*c, False) for c in candidates[: int(a.get("max_tries", 4))]]
+    for ident, checked, label, patient in queue:      # a film that downloads too slowly goes to the back of the queue
         print(f"[edit] trying {ident} ({label})")
         try:
             meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
-                         min_minutes=a.get("min_minutes", 55))
+                         min_minutes=a.get("min_minutes", 55), patient=patient)
             if not film and norm_title(meta["title"]) in read_edits()[1]:
                 raise SkipFilm(f"already made a scene edit of {meta['title']}")
             info = probe(meta["video_path"])
@@ -248,6 +265,11 @@ def edit(cfg, do_upload, force, film=None):
                     raise SkipFilm(f"only {len(transcript)} lines of dialogue")
                 save_transcript(ident, transcript)
             plan = make_edit_plan(meta, transcript, info["duration"], cfg)
+        except SlowDownload as e:
+            print(f"[edit] {ident} is downloading too slowly ({e})")
+            if not patient:
+                queue.append((ident, checked, label, True))
+            continue
         except SkipFilm as e:
             print(f"[edit] skipping {ident}: {e}")
             with open(EDITS, "a", encoding="utf-8") as f:
@@ -276,8 +298,33 @@ def edit(cfg, do_upload, force, film=None):
     sys.exit("[edit] no usable film this run")
 
 
+def prefetch(cfg):
+    """Download the film of the next scene edit and the next recap now, so a slow server can't make them late.
+    Only those are kept in films/ (GitHub Actions caches the folder between runs)."""
+    import shutil
+    from pipeline.download import SlowDownload
+    from pipeline.fetch import SkipFilm, fetch
+    films, keep = ROOT / "films", set()
+    for find in (recap_candidates, edit_candidates):
+        for ident, checked, label in find(cfg)[:2]:
+            print(f"[prefetch] {ident} ({label})")
+            try:
+                fetch(ident, films, allow_unknown_rights=checked, min_minutes=cfg.get("auto", {}).get("min_minutes", 55),
+                      patient=False)
+            except (SkipFilm, SlowDownload) as e:     # the real run decides what to do with it
+                print(f"[prefetch] not now: {e}")
+                keep.add(ident)                       # a part-finished file is continued next time
+                continue
+            keep.add(ident)
+            break
+    for d in films.iterdir() if films.exists() else []:
+        if d.is_dir() and d.name not in keep:
+            shutil.rmtree(d)
+
+
 def long_video(cfg, do_upload, force, film=None):
     """16:9 full-movie recap of the latest recap film (its transcript is saved), else of a new film."""
+    from pipeline.download import SlowDownload
     from pipeline.fetch import SkipFilm, discover, fetch, norm_title
     from pipeline.formats import styled
     from pipeline.longform import chapters, long_config, make_long_plan, records_dir, thumbnail
@@ -309,11 +356,12 @@ def long_video(cfg, do_upload, force, film=None):
                              a.get("genres", []), a.get("ranking", "imdb"), int(a.get("min_votes", 1000)))
             candidates = [(r["identifier"], bool(r.get("needs_listing")), f"{r.get('title', '')} ({r.get('year', '')})")
                           for r in found]
-    for ident, checked, label in candidates[: int(a.get("max_tries", 4))]:
+    queue = [(*c, False) for c in candidates[: int(a.get("max_tries", 4))]]
+    for ident, checked, label, patient in queue:      # a film that downloads too slowly goes to the back of the queue
         print(f"[long] trying {ident} ({label})")
         try:
             meta = fetch(ident, ROOT / cfg["workdir"], allow_unknown_rights=checked,
-                         min_minutes=a.get("min_minutes", 55))
+                         min_minutes=a.get("min_minutes", 55), patient=patient)
             if not film and norm_title(meta["title"]) in made:
                 raise SkipFilm(f"already made a long recap of {meta['title']}")
             info = probe(meta["video_path"])
@@ -328,6 +376,11 @@ def long_video(cfg, do_upload, force, film=None):
                     raise SkipFilm(f"only {len(transcript)} lines of dialogue")
                 save_transcript(ident, transcript)
             plan = make_long_plan(meta, transcript, info["duration"], cfg)
+        except SlowDownload as e:
+            print(f"[long] {ident} is downloading too slowly ({e})")
+            if not patient:
+                queue.append((ident, checked, label, True))
+            continue
         except SkipFilm as e:
             print(f"[long] skipping {ident}: {e}")
             with open(done_file, "a", encoding="utf-8") as f:
@@ -376,6 +429,7 @@ def next_in_queue():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("prefetch", help="download the next films now, for the coming runs")
     s = sub.add_parser("search"); s.add_argument("query")
     m = sub.add_parser("make"); m.add_argument("identifier"); m.add_argument("--rights-checked", action="store_true")
     n = sub.add_parser("next")
@@ -413,6 +467,9 @@ def main():
         build(meta, cfg, a.upload, a.force)
         return
 
+    if a.cmd == "prefetch":
+        prefetch(cfg)
+        return
     if a.cmd == "auto":
         auto(cfg, a.upload, a.force)
         return

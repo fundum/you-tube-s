@@ -38,6 +38,8 @@ Settings are in `config.yaml`. Each format names its own music tracks; tracks in
 `python run.py auto --upload` takes the next film in `films.txt`, or, when that is empty, the most popular
 public-domain-licensed talkie (1930–1965, feature length) on the Internet Archive not made yet. Gemini writes
 the plan, the Short is rendered and uploaded, and `done.txt`, `uploads.json` and `plans/` are committed back.
+The next films are downloaded ahead of time (`python run.py prefetch`), and a film that archive.org sends too slowly is
+put off while another is tried (`download:` in `config.yaml`).
 Films that turn out unusable (silent, too short, no MP4) are marked `skipped` and the next one is tried.
 
 Repository secrets (Settings → Secrets and variables → Actions):
