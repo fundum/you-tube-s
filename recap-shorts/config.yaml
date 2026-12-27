@@ -132,7 +132,7 @@ formats:                       # the film decides how its video is told (pipelin
     audio: {line_gap: 0.08, music_tracks: [Unseen Horrors, Oppressive Gloom, Static Motion], music_lufs: -30}
     captions: {highlight_colour: "&H00303BFF&", words_per_line: 2, size: 108}         # red
     video: {grade: "eq=contrast=1.2:brightness=-0.02,colorbalance=gs=0.05:gm=0.04:rm=-0.05"}   # sickly green
-    title_banner: {style: plain}
+    title_banner: {style: box}
     short: {title_banner: {seconds: 3.5}}
   confession:                  # the main character tells it: intimate, slow
     badge: "MY CONFESSION"
@@ -142,7 +142,7 @@ formats:                       # the film decides how its video is told (pipelin
     audio: {line_gap: 0.5, music_tracks: [Night on the Docks - Piano, Night on the Docks - Sax, Private Reflection]}
     captions: {highlight: false, uppercase: false, words_per_line: 4, max_chars: 20, size: 80, pop: false}
     video: {grade: "colorbalance=rs=0.09:rm=0.07:bs=-0.09:bm=-0.07"}                  # sepia
-    title_banner: {style: plain}
+    title_banner: {style: box}
     short: {title_banner: {seconds: 4}}
   dilemma:                     # what would you do: the question stays on screen
     badge: "WHAT WOULD YOU DO?"
@@ -156,7 +156,7 @@ formats:                       # the film decides how its video is told (pipelin
     audio: {line_gap: 0.35, music_tracks: [Ghost Story, Ossuary 6 - Air, Darkling]}
     captions: {highlight_colour: "&H00303BFF&"}                       # red
     video: {grade: "eq=contrast=1.28:brightness=-0.03"}               # hard black and white
-    title_banner: {style: plain}
+    title_banner: {style: box}
     short: {title_banner: {seconds: 4}}
   banter:                      # the film's own talk does the work: light
     badge: "BEST LINES"
@@ -169,7 +169,7 @@ formats:                       # the film decides how its video is told (pipelin
     pov: {}
     quote:
       badge: "THE LINE"
-      banner_style: plain
+      banner_style: box
       glow: ["&H0000FFFF&"]
       grade: "eq=contrast=1.2:saturation=1.1,colorbalance=rs=0.08:rm=0.06:bs=-0.08:bm=-0.06,unsharp=5:5:1.0"
       music_tracks: [Night on the Docks - Piano, Long Note Two, Ghost Story]
@@ -188,7 +188,7 @@ formats:                       # the film decides how its video is told (pipelin
       music_tracks: [Hitman, Volatile Reaction, Killers]
     slow_burn:
       badge: "WAIT FOR IT"
-      banner_style: plain
+      banner_style: strip
       aspect: "9:16"
       caption_size: 70
       glow: ["&H00FFFFFF&"]

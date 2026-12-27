@@ -102,8 +102,15 @@ def make_edit_plan(meta, transcript, duration, cfg):
     def check(p):
         p = check_plan(p, duration, e.get("min_seconds", 20), e.get("max_seconds", 58))
         seconds = sum(b - a for a, b in p["clips"])
-        check_format(p, "edit", avoid, seconds)
-        if p["format"] == "quote" and not _spoken(p["hook"], p["clips"], transcript):
+        line = p["hook"]
+        p["_said"] = p.get("format") == "quote" and _spoken(line, p["clips"], transcript)
+        try:
+            check_format(p, "edit", avoid, seconds)
+        except WeakPlan:
+            _own_words(p)
+            raise
+        if p["format"] == "quote" and not p["_said"]:
+            _own_words(p)
             raise WeakPlan("the hook is not said in your clips: copy a line exactly from the transcript", p, seconds)
         return p
     plan = _ask_gemini(prompt, duration, cfg, check=check)
@@ -168,10 +175,19 @@ def _ts(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
+def _own_words(p):
+    """If this plan has to be used after all, its title must not pass off a line nobody says as a quote, or be too
+    short: the thumbnail's words take its place."""
+    if p.get("format") in ("quote", "slow_burn") and (len(p["hook"].split()) < 5 or not p["_said"]):
+        words = str(p.get("thumbnail_text") or "").strip().upper()
+        if len(words.split()) >= 3:
+            p["hook"], p["_said"] = words, False
+
+
 def hook_png(plan, out, cfg, key, width, height):
     """The hook in the format's style: white banner, or a colour box / outlined words on transparent."""
     style = cfg.get("edit", {}).get("banner_style", "white")
-    text = f'"{plan["hook"]}"' if plan.get("format") == "quote" else plan["hook"]
+    text = f'"{plan["hook"]}"' if plan.get("format") == "quote" and plan.get("_said") else plan["hook"]
     if style == "white":
         return banner_png(text, out, width, height)
     from PIL import Image
