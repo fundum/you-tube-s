@@ -1,0 +1,162 @@
+{
+  "format": "mistakes",
+  "format_reason": "Frankie ruins his second chance at life through three avoidable personal choices.",
+  "narrator": "male",
+  "title": "Three Deadly Mistakes That Ruined A Fresh Start #Shorts",
+  "hook": "THREE BAD CHOICES THAT *RUINED* HIM",
+  "description": "Frankie Machine kicks his addiction and returns home with dreams of drumming, only to walk right back into the traps that destroyed him. Can anyone truly escape their old neighbourhood? From The Man with the Golden Arm (1955), a classic public domain film.",
+  "tags": [
+    "TheManWithTheGoldenArm",
+    "FrankSinatra",
+    "FilmNoir",
+    "ClassicMovies",
+    "MovieRecap",
+    "Shorts"
+  ],
+  "lesson": "You cannot build a clean future while living in your dirty past.",
+  "thumbnail_options": [
+    "ONE DEAL *RUINED* HIM",
+    "HIS *WORST* DECISION",
+    "HE FELL FOR THE *TRAP*",
+    "THE PAST CAUGHT *UP*",
+    "HE COULDN'T WALK *AWAY*"
+  ],
+  "thumbnail_text": "ONE DEAL *RUINED* HIM",
+  "thumbnail_style": "face",
+  "thumbnail_masthead": "TRAPPED",
+  "thumbnail_focus": "the poker cards",
+  "segments": [
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "This is Frankie Machine, a card dealer who got clean in prison and dreamed of drumming. Exactly three terrible mistakes destroyed his new life.",
+      "clips": [
+        [
+          201.9,
+          204.5
+        ],
+        [
+          264.1,
+          266.8
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "MISTAKE 1",
+      "text": "He moved straight back into the slum that poisoned him in the first place. You cannot build a clean future while living in your dirty past.",
+      "clips": [
+        [
+          449.8,
+          452.6
+        ],
+        [
+          524.5,
+          526.9
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Instead of leaving the neighbourhood behind, Frankie let his old boss pressure him right back toward the backrooms.",
+      "clips": [
+        [
+          1124.7,
+          1127.5
+        ],
+        [
+          1190.9,
+          1193.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "MISTAKE 2",
+      "text": "He agreed to deal illegal cards for just one night to earn quick cash. Because taking easy street always costs you everything.",
+      "clips": [
+        [
+          3675.2,
+          3678.0
+        ],
+        [
+          4256.4,
+          4258.8
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 3802.2,
+      "end": 3811.8,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "The poker game dragged on for forty brutal hours until Frankie was trembling and completely drained.",
+      "clips": [
+        [
+          4473.7,
+          4476.5
+        ],
+        [
+          4742.3,
+          4745.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "MISTAKE 3",
+      "text": "Exhausted before his career-defining band audition, he crawled back to his old pusher for relief. Brilliant way to blow your life's dream.",
+      "clips": [
+        [
+          5093.9,
+          5096.5
+        ],
+        [
+          5121.1,
+          5123.8
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 5109.1,
+      "end": 5117.6,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "The relapse wrecked his audition, ruined his hands, and pulled him directly into a murder frame-up.",
+      "clips": [
+        [
+          5237.4,
+          5240.2
+        ],
+        [
+          5706.1,
+          5709.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Which of Frankie's three mistakes do you think was the worst?",
+      "clips": [
+        [
+          6884.0,
+          6886.8
+        ],
+        [
+          6909.0,
+          6912.0
+        ]
+      ]
+    }
+  ]
+}
