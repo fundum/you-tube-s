@@ -82,6 +82,17 @@ jobs:
             git push
           fi
 
+      - name: Keep run log and video for 1 day
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ github.run_number }}
+          path: |
+            run.log
+            daily_output/
+          retention-days: 1
+          if-no-files-found: ignore
+
   recap:
     name: Film Short
     if: github.event_name == 'schedule' || inputs.short != 'facts'
@@ -194,3 +205,14 @@ jobs:
         run: |   # the newest copy is saved when the run ends
           gh cache list -R "$GITHUB_REPOSITORY" --key films- --limit 50 --json id --jq '.[].id' |
             xargs -r -n 1 gh cache delete -R "$GITHUB_REPOSITORY"
+
+      - name: Keep the Short for 1 day
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: film-short-${{ github.run_number }}
+          path: |
+            recap-shorts/output/
+            recap-shorts/plans/*.prompt.txt
+          retention-days: 1
+          if-no-files-found: ignore
