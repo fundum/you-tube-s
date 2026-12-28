@@ -1,0 +1,113 @@
+{
+  "format": "case_file",
+  "format_reason": "A masked bank robbery, framed innocent man, and hidden mastermind demand a detective investigation.",
+  "narrator": "male",
+  "title": "Framed For a Million Dollar Bank Heist #Shorts",
+  "hook": "WHO *PLANNED* THE MILLION DOLLAR HEIST?",
+  "description": "An innocent engineer is framed for a massive bank robbery and tracks down the masked mastermind in Mexico. Kansas City Confidential (1952) is in the public domain.",
+  "tags": [
+    "kansas city confidential",
+    "film noir",
+    "classic movie",
+    "crime mystery",
+    "bank heist",
+    "public domain"
+  ],
+  "lesson": "Never trust a partner who hides behind a mask.",
+  "thumbnail_options": [
+    "THE MASKED *MASTERMIND*",
+    "WHO WORE THE *MASK*",
+    "THE 300K *SPLIT*",
+    "FRAMED FOR *MURDER*",
+    "THE HIDDEN *FACE*"
+  ],
+  "thumbnail_text": "THE MASKED *MASTERMIND*",
+  "thumbnail_style": "curiosity",
+  "thumbnail_masthead": "CASE",
+  "thumbnail_focus": "the masked man",
+  "segments": [
+    {
+      "mode": "voiceover",
+      "label": "THE VICTIM",
+      "text": "Joe is framed for a million-dollar bank robbery he never committed. He has to hunt down the real criminals to clear his name.",
+      "clips": [
+        [
+          1041.8,
+          1043.1
+        ],
+        [
+          1052.8,
+          1054.7
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE SUSPECT",
+      "text": "Four masked men pulled the heist, knowing nothing about each other except through their mysterious leader.",
+      "clips": [
+        [
+          2124.8,
+          2134.3
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 2134.3,
+      "end": 2140.2
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE CLUE",
+      "text": "The trail leads straight to a sunny Mexican resort where the stolen cash is finally scheduled to be split.",
+      "clips": [
+        [
+          2434.0,
+          2442.2
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE ALIBI",
+      "text": "Even a retired police captain gets drawn into the double-cross, playing a high-stakes game of cards and deception.",
+      "clips": [
+        [
+          2661.5,
+          2668.2
+        ],
+        [
+          3170.3,
+          3173.3
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 3174.5,
+      "end": 3182.1
+    },
+    {
+      "mode": "voiceover",
+      "text": "Never trust a partner who hides behind a mask.",
+      "clips": [
+        [
+          3593.0,
+          3596.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE QUESTION",
+      "text": "Who is the mastermind behind the masks?",
+      "clips": [
+        [
+          3593.0,
+          3599.2
+        ]
+      ]
+    }
+  ]
+}
