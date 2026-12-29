@@ -1,0 +1,47 @@
+{
+  "format": "face_off",
+  "format_reason": "Two enemies clash as the mastermind's true identity is finally exposed.",
+  "hook": "THE COP VS THE MASTERMIND",
+  "title": "The Mastermind Behind The Million Dollar Heist #Shorts",
+  "description": "An innocent ex-con confronts the retired police captain who framed him for a massive robbery. Kansas City Confidential (1952) is in the public domain.",
+  "tags": [
+    "classic film",
+    "noir",
+    "mystery",
+    "crime",
+    "thriller",
+    "suspense",
+    "vintage movies",
+    "drama"
+  ],
+  "thumbnail_options": [
+    "He was the police captain all along",
+    "The retired cop planned the robbery",
+    "Nobody knew the mastermind's face",
+    "The reward money belonged to the chief",
+    "The masked gang worked for him"
+  ],
+  "thumbnail_text": "HE *PLANNED* IT",
+  "thumbnail_style": "face",
+  "thumbnail_masthead": "TRAPPED",
+  "thumbnail_focus": "the captain's face",
+  "clips": [
+    [
+      5569.9,
+      5575.9
+    ],
+    [
+      5600.5,
+      5604.3
+    ],
+    [
+      5614.2,
+      5618.3
+    ],
+    [
+      5628.0,
+      5634.6
+    ]
+  ],
+  "_said": false
+}
