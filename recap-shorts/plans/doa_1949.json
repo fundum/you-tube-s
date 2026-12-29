@@ -1,0 +1,150 @@
+{
+  "format": "confession",
+  "format_reason": "Frank Bigelow narrates his own dying days and desperate search for his killer.",
+  "narrator": "male",
+  "title": "He Investigated His Own Murder #Shorts",
+  "hook": "I WAS ALREADY *DEAD* BEFORE I KNEW",
+  "description": "A doomed notary races against a fatal toxin to solve his own murder in this classic film noir masterpiece. D.O.A. (1949) is in the public domain.",
+  "tags": [
+    "film noir",
+    "classic movies",
+    "mystery",
+    "crime",
+    "thriller",
+    "public domain"
+  ],
+  "lesson": "Time is precious when you are living on borrowed hours.",
+  "thumbnail_options": [
+    "HE WALKED INTO A POLICE STATION *DEAD*",
+    "THE DOCTOR SAID *NO ANTIDOTE*",
+    "WHO POISONED *FRANK BIGELOW*",
+    "DRINKS WITH A *KILLER*",
+    "CHECK THE *HOTEL* WINDOW"
+  ],
+  "thumbnail_text": "HE *WALKED* INTO A POLICE STATION DEAD",
+  "thumbnail_style": "face",
+  "thumbnail_masthead": "DOA",
+  "thumbnail_focus": "Frank Bigelow's face",
+  "segments": [
+    {
+      "mode": "original_audio",
+      "start": 155.4,
+      "end": 156.9
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I only wanted a simple vacation in San Francisco, but someone slipped a lethal poison into my drink.",
+      "clips": [
+        [
+          597.1,
+          600.1
+        ],
+        [
+          1319.1,
+          1321.5
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 1710.9,
+      "end": 1713.7
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "The doctor told me I had hours left. There was no antidote, no cure, and no way back.",
+      "clips": [
+        [
+          1731.9,
+          1733.9
+        ],
+        [
+          1735.9,
+          1737.1
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I had to become a walking ghost, hunting the man who signed my death warrant before my time ran out.",
+      "clips": [
+        [
+          1891.9,
+          1892.8
+        ],
+        [
+          2355.9,
+          2358.2
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 2884.8,
+      "end": 2886.1
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Every face in the city looked suspicious. Every stranger could be the killer who poisoned me.",
+      "clips": [
+        [
+          2769.6,
+          2770.2
+        ],
+        [
+          2999.1,
+          3000.6
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I traced a fake bill of sale, a stolen shipment of iridium, and a web of greed that reached higher than I imagined.",
+      "clips": [
+        [
+          2691.4,
+          2693.4
+        ],
+        [
+          3632.1,
+          3634.4
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 4471.1,
+      "end": 4473.2
+    },
+    {
+      "mode": "voiceover",
+      "text": "Time is precious when you are living on borrowed hours.",
+      "clips": [
+        [
+          4508.9,
+          4511.9
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "If you ever find yourself with only days to live, don't waste a single second looking backward.",
+      "clips": [
+        [
+          4475.8,
+          4477.5
+        ],
+        [
+          4508.9,
+          4510.5
+        ]
+      ]
+    }
+  ]
+}
