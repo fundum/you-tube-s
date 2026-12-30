@@ -1,0 +1,41 @@
+{
+  "format": "quote",
+  "format_reason": "The scene pivots on the shocking revelation that the captain's death was targeted murder.",
+  "hook": "JONATHAN, THIS WAS NO ACCIDENT.",
+  "title": "A Traitor Sabotaged Their Starship #Shorts",
+  "description": "When the captain perishes during a deep space mission, the crew assumes faulty hardware caused the hatch breach. A closer inspection of the airlock controls reveals a terrifying truth. From Too Late For Tears (1949), public domain.",
+  "tags": [
+    "sci fi movie",
+    "classic film",
+    "space mystery",
+    "cinematic moment",
+    "movie scene",
+    "vintage film"
+  ],
+  "thumbnail_options": [
+    "The commander died instantly inside the airlock",
+    "The control override was flipped from inside",
+    "A deliberate command opened the space hatch",
+    "The system logs proved someone lied",
+    "The airlock was manually triggered"
+  ],
+  "thumbnail_text": "THE HATCH WAS *OVERRIDDEN*",
+  "thumbnail_style": "curiosity",
+  "thumbnail_masthead": "TRAITOR",
+  "thumbnail_focus": "the airlock control",
+  "clips": [
+    [
+      1891.0,
+      1906.0
+    ],
+    [
+      1910.0,
+      1924.0
+    ],
+    [
+      1924.5,
+      1935.0
+    ]
+  ],
+  "_said": true
+}
