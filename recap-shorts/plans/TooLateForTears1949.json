@@ -1,0 +1,174 @@
+{
+  "format": "story",
+  "format_reason": "Suspense story driven by rising tension, unknown saboteurs, and sudden space battles.",
+  "narrator": "male",
+  "title": "Rookie Space Cadets Uncover a Deadly Cosmic Conspiracy #Shorts",
+  "hook": "THEIR COMMANDER WAS *MURDERED* IN SPACE",
+  "description": "When a rookie crew takes command of an interstellar exploration vessel, a tragic airlock malfunction reveals a conspiracy inside their ranks. Far from home, they must outwit an outlaw syndicate and a corrupt mastermind. Film: Too Late For Tears (1949), public domain.",
+  "tags": [
+    "sci-fi",
+    "movie recap",
+    "space mystery",
+    "retro sci-fi",
+    "full movie recap",
+    "shorts",
+    "space adventure"
+  ],
+  "lesson": "Never trust a decorated leader who promises a glorious future.",
+  "thumbnail_options": [
+    "THE *AIRLOCK* WAS OPENED FROM INSIDE",
+    "HIS COMMANDER DID NOT *ACCIDENTALLY* DIE",
+    "THE SHIP IS *TRACKED* BY OUTLAWS",
+    "THE ADMIRAL BUILT A *SECRET* FLEET",
+    "THE COMPUTER *KNOWS* THE SABOTEUR"
+  ],
+  "thumbnail_text": "HIS COMMANDER DID NOT *ACCIDENTALLY* DIE",
+  "thumbnail_style": "curiosity",
+  "thumbnail_masthead": "SABOTAGE",
+  "thumbnail_focus": "the airlock control panel",
+  "segments": [
+    {
+      "mode": "original_audio",
+      "start": 1925.5,
+      "end": 1938.3,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "A crew of elite young cadets embarks on a twenty-five year mission aboard Earth's newest starship.",
+      "clips": [
+        [
+          745.2,
+          747.2
+        ],
+        [
+          883.7,
+          885.7
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Before they even leave the solar system, their veteran commander gets blasted out of an airlock.",
+      "clips": [
+        [
+          1656.2,
+          1658.6
+        ],
+        [
+          1839.2,
+          1840.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "The teenage captain checks the system logs and proves the hatch was override-triggered on purpose.",
+      "clips": [
+        [
+          1922.8,
+          1926.8
+        ],
+        [
+          1930.7,
+          1934.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "During a stop for hull repairs, they rescue a stranded captain with suspicious lapses in memory.",
+      "clips": [
+        [
+          2447.8,
+          2450.0
+        ],
+        [
+          2533.5,
+          2536.9
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "An unidentified vessel matches their course in deep space, transmitting a hidden tracking beacon.",
+      "clips": [
+        [
+          3211.7,
+          3213.9
+        ],
+        [
+          3238.5,
+          3242.4
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "An away team lands on a derelict station, only to get captured by illegal cyborg mercenaries.",
+      "clips": [
+        [
+          4612.1,
+          4614.9
+        ],
+        [
+          4746.8,
+          4747.9
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "They uncover a rogue admiral who plans to hijack their ship to power a colossal military fleet.",
+      "clips": [
+        [
+          9677.0,
+          9680.4
+        ],
+        [
+          9811.6,
+          9815.9
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Cornered near twin suns, the rookies prepare to fire their prototype solar laser against their creator.",
+      "clips": [
+        [
+          9469.9,
+          9474.0
+        ],
+        [
+          10076.3,
+          10077.8
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 10334.8,
+      "end": 10349.5,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Never trust a decorated leader who promises a glorious future.",
+      "clips": [
+        [
+          10359.0,
+          10364.3
+        ]
+      ]
+    }
+  ]
+}
