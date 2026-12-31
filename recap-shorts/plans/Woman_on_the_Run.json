@@ -1,0 +1,213 @@
+{
+  "format": "case_file",
+  "format_reason": "A manhunt for a missing murder witness through San Francisco's criminal underworld.",
+  "narrator": "male",
+  "title": "The Only Witness to a Mob Hit Just Vanished #Shorts",
+  "hook": "THE MOB WITNESS *CANNOT RUN* FOREVER",
+  "description": "After witnessing a brutal gangland shooting, an ordinary man flees into the San Francisco night to escape the mob and the law. His estranged wife must navigate dark alleys and cryptic clues to find him before his medication runs out or a killer gets to him first. Woman on the Run (1950) is in the public domain.",
+  "tags": [
+    "filmnoir",
+    "movierecap",
+    "womanontherun",
+    "classicfilm",
+    "crimemystery",
+    "shorts"
+  ],
+  "lesson": "You never truly look at someone until you are forced to track them down.",
+  "thumbnail_options": [
+    "HE SAW THE *KILLER'S* FACE",
+    "HIS HEART STOPS IN *HOURS*",
+    "THE WITNESS *DISAPPEARED*",
+    "DON'T TRUST THE *REPORTER*",
+    "FIND HIM BEFORE *SUNRISE*"
+  ],
+  "thumbnail_text": "HE SAW THE *KILLER'S* FACE",
+  "thumbnail_style": "curiosity",
+  "thumbnail_masthead": "WITNESS",
+  "thumbnail_focus": "the streetlamp",
+  "segments": [
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "San Francisco, midnight. A key murder witness vanishes into the shadows before police can secure him.",
+      "clips": [
+        [
+          216.8,
+          220.5
+        ],
+        [
+          225.9,
+          229.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE WITNESS",
+      "text": "Frank Johnson was out walking his dog when the shots were fired. He got a clean look.",
+      "clips": [
+        [
+          230.1,
+          233.8
+        ],
+        [
+          234.5,
+          238.0
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 238.1,
+      "end": 246.9,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE COMPLICATION",
+      "text": "Johnson slips into hiding. His cynical wife Eleanor claims she wants nothing to do with him.",
+      "clips": [
+        [
+          436.4,
+          440.0
+        ],
+        [
+          441.8,
+          445.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Then detectives drop a bomb. Her husband suffers from severe heart disease, and his medicine is running out.",
+      "clips": [
+        [
+          1371.2,
+          1375.0
+        ],
+        [
+          1403.0,
+          1406.8
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 1430.9,
+      "end": 1438.4,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE ALLY",
+      "text": "Eleanor begins a desperate search through waterfront joints and jazz dives. A reporter tags along.",
+      "clips": [
+        [
+          1069.5,
+          1073.0
+        ],
+        [
+          1159.2,
+          1163.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "He promises cash and safe passage for Frank in exchange for the exclusive story.",
+      "clips": [
+        [
+          1216.6,
+          1220.0
+        ],
+        [
+          1223.0,
+          1226.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE CLUES",
+      "text": "Frank leaves behind coded sketches and cryptic notes only his wife can decipher.",
+      "clips": [
+        [
+          2042.6,
+          2046.0
+        ],
+        [
+          2214.2,
+          2218.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "You never truly look at someone until you are forced to track them down.",
+      "clips": [
+        [
+          2446.6,
+          2450.0
+        ],
+        [
+          2532.3,
+          2536.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE BODY COUNT",
+      "text": "Every secret contact Eleanor tracks down turns up silenced before police arrive.",
+      "clips": [
+        [
+          2652.3,
+          2656.0
+        ],
+        [
+          2849.7,
+          2853.0
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 3329.8,
+      "end": 3339.8,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE RENDEZVOUS",
+      "text": "The final clue leads Eleanor straight to a crowded amusement park on the beach.",
+      "clips": [
+        [
+          3658.5,
+          3662.0
+        ],
+        [
+          3968.2,
+          3971.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "THE QUESTION",
+      "text": "With a ruthless gunman closing in, can she deliver the medicine before the witness is permanently silenced?",
+      "clips": [
+        [
+          4008.4,
+          4012.0
+        ],
+        [
+          4034.3,
+          4038.0
+        ]
+      ]
+    }
+  ]
+}
