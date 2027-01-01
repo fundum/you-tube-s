@@ -1,0 +1,38 @@
+{
+  "format": "slow_burn",
+  "format_reason": "The preacher's quiet condemnation demands slow, suffocating dread.",
+  "hook": "SOMETHING IS TERRIBLY WRONG WITH THE ORGANIST",
+  "title": "The Church Organist Played Something Unholy #Shorts",
+  "description": "A minister confronts his new organist after catching her playing an unearthly, macabre hymn in the sanctuary.\nCarnival of Souls (1962) — Public Domain.",
+  "tags": [
+    "carnivalofsouls",
+    "classichorror",
+    "cultclassic",
+    "churchorgan",
+    "psychologicalhorror",
+    "1960shorror",
+    "cinema"
+  ],
+  "thumbnail_options": [
+    "SHE HAS NO *SOUL*",
+    "HE SENSES SOMETHING *WRONG*",
+    "UNFIT FOR THIS *CHURCH*",
+    "HE HEARD THE *UNHOLY*",
+    "ORDERED TO *LEAVE*"
+  ],
+  "thumbnail_text": "SHE HAS NO *SOUL*",
+  "thumbnail_style": "face",
+  "thumbnail_masthead": "SOULLESS",
+  "thumbnail_focus": "her vacant eyes",
+  "clips": [
+    [
+      3289.9,
+      3304.8
+    ],
+    [
+      3305.6,
+      3323.8
+    ]
+  ],
+  "_said": false
+}
