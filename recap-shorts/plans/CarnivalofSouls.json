@@ -1,0 +1,160 @@
+{
+  "format": "confession",
+  "format_reason": "She carries the secret of her own fate, living trapped inside her head.",
+  "narrator": "female",
+  "title": "She Survived the Crash. Or Did She? #Shorts",
+  "hook": "I *Survived* A Crash That Killed Everyone",
+  "description": "An organist starts a new life after a deadly accident, but a terrifying silent figure begins following her everywhere. Experience the haunting psychological thriller Carnival of Souls (1962), public domain.",
+  "tags": [
+    "Carnival of Souls",
+    "Classic Horror",
+    "Psychological Thriller",
+    "Retro Horror",
+    "1962",
+    "Public Domain",
+    "Movie Recap",
+    "Shorts"
+  ],
+  "lesson": "Isolation is a heavy burden, but the truth is even heavier when you finally face it.",
+  "thumbnail_options": [
+    "SHE *DOESN'T* EXIST",
+    "CHECK THE *RIVER*",
+    "WHO IS IN THE *MIRROR*",
+    "THE *DEAD* ORGANIST",
+    "NO *REFLECTION*"
+  ],
+  "thumbnail_text": "SHE *DOESN'T* EXIST",
+  "thumbnail_style": "face",
+  "thumbnail_masthead": "GHOST",
+  "thumbnail_focus": "her blank stare",
+  "segments": [
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I only wanted a fresh start after my car plunged off that bridge, but I brought something back with me.",
+      "clips": [
+        [
+          243.4,
+          245.0
+        ],
+        [
+          250.5,
+          252.5
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I tell myself I am a realist, just an ordinary church organist taking a job in a new town.",
+      "clips": [
+        [
+          520.4,
+          522.9
+        ],
+        [
+          531.7,
+          534.1
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 1162.8,
+      "end": 1168.6,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Whenever I play, the music turns dark and sacrilegious. They can't understand why my soul feels so distant.",
+      "clips": [
+        [
+          3291.7,
+          3294.6
+        ],
+        [
+          3305.5,
+          3308.2
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Everywhere I turn, that pale, silent man is watching me. People walk right past him like he isn't even there.",
+      "clips": [
+        [
+          2571.5,
+          2574.8
+        ],
+        [
+          2576.8,
+          2580.6
+        ]
+      ]
+    },
+    {
+      "mode": "original_audio",
+      "start": 2642.8,
+      "end": 2648.1,
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "Sometimes the world completely cuts me off. For minutes at a time, I am a ghost walking among the living.",
+      "clips": [
+        [
+          2524.6,
+          2526.4
+        ],
+        [
+          2527.5,
+          2533.2
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "I thought I walked away from that river unhurt. Now I realize I never made it out at all.",
+      "clips": [
+        [
+          4213.5,
+          4214.6
+        ],
+        [
+          4451.4,
+          4452.0
+        ]
+      ]
+    },
+    {
+      "mode": "voiceover",
+      "text": "Isolation is a heavy burden, but the truth is even heavier when you finally face it.",
+      "clips": [
+        [
+          2065.5,
+          2068.5
+        ]
+      ],
+      "label": ""
+    },
+    {
+      "mode": "voiceover",
+      "label": "",
+      "text": "If you ever find yourself completely alone in the dark, check behind you. You might not like what's waiting there.",
+      "clips": [
+        [
+          2061.7,
+          2063.9
+        ],
+        [
+          2065.5,
+          2068.4
+        ]
+      ]
+    }
+  ]
+}
